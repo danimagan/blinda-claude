@@ -11,15 +11,49 @@ Aquí están todos los cambios importantes de blinda-claude. Los más recientes,
 - **Carpeta de los hooks en Windows**: si [Claude Code](https://github.com/anthropics/claude-code) se ejecutaba
   alguna vez como administrador, [Python](https://github.com/python/cpython) creaba una carpeta `__pycache__` junto a
   los hooks. Por la regla `CREATOR OWNER` de `Program Files`, esa carpeta quedaba escribible para el usuario, que
-  podía dejar ahí código que Python cargaría en lugar de los `.py` protegidos. Ahora:
+  podía dejar ahí código que [Python](https://github.com/python/cpython) cargaría en lugar de los `.py` protegidos. Ahora:
   - los hooks se ejecutan con `python -B` y no escriben `__pycache__`;
   - el instalador de Windows pone como propietario de las carpetas y los archivos instalados al grupo
     Administradores (el propietario siempre puede cambiar los permisos) y les da permisos explícitos sin
     `CREATOR OWNER`: control total para Administradores y SYSTEM, lectura para los usuarios;
   - los dos instaladores borran lo que no sea suyo en la carpeta de los hooks, sin seguir enlaces;
   - `scripts/status.py` avisa si queda algo así.
+- **Intérprete de los hooks blindados**: se buscaba como `python3` o `python` en el PATH. Un `python3` falso en una
+  carpeta que el usuario puede escribir, como `~/.local/bin` (que en muchos sistemas va antes que `/usr/bin`), apagaba
+  en silencio los hooks blindados; las reglas `deny`/`ask` y las del modo automático seguían valiendo. Ahora:
+  - los hooks del modo blindado se lanzan con la **ruta absoluta** del intérprete, fijada al instalar; en WSL, con la
+    instalación de Windows, siempre `/usr/bin/python3`;
+  - si ese intérprete falta, el hook que va antes de cada herramienta sale con el código 2 y
+    [Claude Code](https://github.com/anthropics/claude-code) bloquea la acción en vez de dejarla sin protección; los
+    demás hooks salen con el 1 (un error visible que no bloquea), porque el 2 en el hook `Stop` no dejaría a Claude
+    terminar nunca su respuesta;
+  - los instaladores se niegan a instalar si alguien que no sea administrador o root puede cambiar el intérprete o
+    las carpetas en las que está. Opciones nuevas para seguir de todas formas, con un aviso: `-AllowUserWritablePython`
+    (Windows) y `--allow-user-writable-python` (Linux, WSL y macOS). `install-unix.sh --wsl-log` comprueba también
+    `/usr/bin/python3`;
+  - en el modo blindado, escribir con las herramientas de archivos en `~/.local/bin` o `~/bin` (carpetas que suelen
+    ir primero en el PATH) pide confirmación;
+  - `scripts/build_managed.py` admite `--python` y `--wsl-python`;
+  - `scripts/status.py` muestra el intérprete de los hooks y avisa si los hooks lo buscan en el PATH (instalación de
+    una versión anterior).
 
-  Si ya tenías el modo blindado, vuelve a ejecutar el instalador.
+  En el modo básico, los hooks del plugin siguen usando el `python3` o `python` del PATH.
+- **Registro en Windows**: el instalador se para si no puede fijar los permisos del registro de acciones, en lugar de
+  seguir sin avisar.
+
+  Si ya tenías el modo blindado, vuelve a ejecutar el instalador: `scripts/status.py` te avisa si hace falta.
+
+### 📝 Documentación
+
+- **Documentos nuevos**: la [documentación técnica](docs/TECNICO.md) (archivos, eventos de hook, cómo se detecta cada
+  cosa, configuración, managed settings, Windows y WSL, instaladores paso a paso, registro, `scripts/status.py`,
+  pruebas y desarrollo) y la [guía de seguridad](docs/SEGURIDAD.md) (modelo de amenazas, capas de defensa, qué
+  garantiza el modo blindado, riesgos que quedan, buenas prácticas, cómo comprobar la instalación tú mismo y este
+  hallazgo explicado paso a paso). Las dos, también en inglés.
+- **README reorganizado** para encontrar enseguida cómo instalar, configurar, comprobar, actualizar y desinstalar,
+  con una sección nueva, «Actualizar», e insignia de versión. Los detalles técnicos pasan a los documentos nuevos.
+- `SECURITY.md` enlaza a la guía de seguridad, y la skill de configuración recuerda que no se debe ejecutar
+  [Claude Code](https://github.com/anthropics/claude-code) como administrador o root.
 
 ## 🩹 0.1.1 - 2026-12-17
 

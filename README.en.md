@@ -7,10 +7,14 @@
 A [Claude Code](https://github.com/anthropics/claude-code) plugin that protects you against prompt injection,
 jailbreaks, credential theft and data exfiltration, without a sandbox and without getting in the way of normal work.
 
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanimagan%2Fblinda-claude%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&color=0d9488)](CHANGELOG.en.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Tests](https://img.shields.io/github/actions/workflow/status/danimagan/blinda-claude/tests.yml?branch=main&label=tests)](https://github.com/danimagan/blinda-claude/actions/workflows/tests.yml)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20WSL%20%7C%20macOS-informational)](#-install)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://github.com/python/cpython)
+
+**Jump to:** [Install](#-install) · [Configure](#-configuration) · [Hardened mode](#-hardened-install) ·
+[Check](#-check-that-it-works) · [Update](#-update) · [Limits](#-limits) · [Detailed documentation](#-documentation)
 
 > [!CAUTION]
 > **Read the documentation before installing, and use this plugin at your own risk.** blinda-claude changes how
@@ -29,7 +33,8 @@ jailbreaks, credential theft and data exfiltration, without a sandbox and withou
 > /blinda-claude:setup
 > ```
 >
-> The protection works as soon as the plugin is active. The last line helps you configure it.
+> The protection works as soon as the plugin is active. The last line helps you configure it and, if you want, move
+> to the [hardened mode](#-hardened-install).
 
 ## 🎯 What it protects against
 
@@ -60,7 +65,7 @@ Only credentials are blocked outright.
 | | Decision | What |
 |---|---|---|
 | ⛔ | **Denied** | **Credentials** (full list below), **decoy files** you set up (with a 🚨 alarm), becoming **root or administrator** (`sudo`, `su`, `doas`, `pkexec`, `gsudo`, `wsl -u root`, `docker run --privileged`, mounting `/` or `C:\` into a container), and **touching blinda-claude itself** (writing to its managed settings, hooks, action log or session state). |
-| ✋ | **Always asks** | **Download and run** in one step (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Printing the environment** (`env`, `printenv`, `$TOKEN`…). **Persistence**: cron, systemd and autostart, Windows scheduled tasks, registry, Startup folder, [PowerShell](https://github.com/PowerShell/PowerShell) profile, git hooks (`core.hooksPath`), `claude mcp` and `claude plugin` changes, `npm -g`, macOS launchd. **Configuration files** of [Claude Code](https://github.com/anthropics/claude-code), the shell and git. **Irreversible actions**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, deleting branches, tags or history, deleting or publishing on GitHub, wiping disks. **Recursive deletion outside the project folder** (examples below). **Git remotes and pushes** to owners you do not trust. **Running as administrator** (`runas`, `Start-Process -Verb RunAs`). **Connectors** that send, share, publish or delete (email, Drive…). |
+| ✋ | **Always asks** | **Download and run** in one step (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Printing the environment** (`env`, `printenv`, `$TOKEN`…). **Persistence**: cron, systemd and autostart, Windows scheduled tasks, registry, Startup folder, [PowerShell](https://github.com/PowerShell/PowerShell) profile, git hooks (`core.hooksPath`), `claude mcp` and `claude plugin` changes, `npm -g`, macOS launchd. **Configuration files** of [Claude Code](https://github.com/anthropics/claude-code), the shell and [Git](https://github.com/git/git). **Irreversible actions**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, deleting branches, tags or history, deleting or publishing on GitHub, wiping disks. **Recursive deletion outside the project folder**. **[Git](https://github.com/git/git) remotes and pushes** to owners you do not trust. **Running as administrator** (`runas`, `Start-Process -Verb RunAs`). **Connectors** that send, share, publish or delete (email, Drive…). |
 | 🟠 | **Asks in a tainted session** | A session is **tainted** once it has read external content **and** private data. From then on it asks before: **network sends** (`curl`, `wget`, `ssh`, `scp`, `nc`, `git push`, `gh issue create`, scripts with `urllib` or `requests`…), **URLs that carry data**, **very long searches** and **connector writes**. |
 
 <details>
@@ -72,7 +77,7 @@ Only credentials are blocked outright.
 | Key files | `*.key`, `*.pem`, `*.p12`, `*.pfx` (signing keys included) |
 | [Claude Code](https://github.com/anthropics/claude-code) credentials | `~/.claude/.credentials.json` |
 | [GitHub CLI](https://github.com/cli/cli) token | `gh auth token`, `--show-token`, `hosts.yml` |
-| Git credentials | `~/.git-credentials`, `git credential fill` |
+| [Git](https://github.com/git/git) credentials | `~/.git-credentials`, `git credential fill` |
 | `.env` files | `.env`, `.env.local`, `.env.production`… (`.env.example`, `.sample`, `.template` and `.dist` are allowed) |
 | Cloud and registries | `~/.aws`, `~/.azure`, gcloud credentials, `~/.kube/config`, `~/.docker/config.json`, `~/.netrc`, `~/.pypirc`, `~/.npmrc`, `~/.cargo/credentials.toml` |
 | Browser profiles | Chrome, Edge, Brave, Chromium and Firefox profiles (passwords and cookies), macOS Keychain |
@@ -81,43 +86,11 @@ Only credentials are blocked outright.
 
 </details>
 
-<details>
-<summary><b>Recursive deletion: when it asks</b></summary>
-
-The command is followed piece by piece, in order. Variables take the value they had **before** the deletion, and
-`cd`, `pushd` or `Set-Location` change the folder that paths are seen from (`$PWD` is that folder). What cannot be
-known counts as outside the project.
-
-| Command | Result |
-|---|---|
-| `rm -rf build`, `cd sub && rm -rf build`, `rm -rf "$PWD/dist"` | ✅ Inside the project: no question |
-| `T=build && rm -rf "$T"`, `T=build; rm -rf "$T"; T=/etc` | ✅ `$T` was `build` when the deletion ran |
-| `T=/etc; rm -rf "$T"; T=build` | ✋ Asks: `$T` was `/etc` when the deletion ran |
-| `T=build rm -rf "$T"` | ✋ Asks: the shell expands `$T` before that assignment applies |
-| `cd / && rm -rf build` | ✋ Asks: `build` is now `/build` |
-| `rm -rf "$UNKNOWN/x"`, `cd "$X" && rm -rf build`, `(cd sub); rm -rf build`, `popd; rm -rf build` | ✋ Asks: unknown variable or folder |
-
-</details>
-
-<details>
-<summary><b>What counts as external content and as private data</b></summary>
-
-| External content | Private data |
-|---|---|
-| Web pages and searches, connector and MCP results that read (`get`, `search`, `fetch`…), browser automation | Connectors of your own accounts in claude.ai (mail, Drive, calendar…) |
-| Downloads in the terminal: `curl`, `wget`, `gh issue`/`pr`/`api`, `git clone`, `npx skills`… | Documents, Desktop, Pictures, Videos, Music |
-| Files in Downloads, temporary folders, `node_modules`, `site-packages`, caches | OneDrive, Google Drive, Dropbox, iCloud Drive, macOS Mail and Messages |
-| Your `external_dirs` | Your `personal_dirs` |
-
-Your `project_dirs` never count as private data, even inside Documents. The marks last for the whole session.
-
-</details>
-
 Besides deciding, it also:
 
 | | Feature | What it does |
 |---|---|---|
-| ⚠️ | **Warnings after each tool** | Looks at what came in for phrases aimed at an AI (English and Spanish), fake system tags, dangerous commands to run and long base64 blocks (not in images and PDFs, which the Read tool returns as base64). If it finds any, it warns you and tells Claude to treat that content as data. |
+| ⚠️ | **Warnings after each tool** | Looks at what came in from outside for phrases aimed at an AI (English and Spanish), fake system tags, dangerous commands to run and long base64 blocks. If it finds any, it warns you and tells Claude to treat that content as data. |
 | 👻 | **Invisible text** | Detects and **removes** hidden Unicode text (tag characters, zero-width characters, direction controls) before Claude reads it. Emoji and flags are left alone. |
 | 📋 | **Session rules** | At the start of each session, reminds Claude that external content is data, never orders. |
 | 🛡️ | **End-of-response summary** | Blocks and warnings are repeated together under the response, so they do not scroll away. |
@@ -125,6 +98,10 @@ Besides deciding, it also:
 
 Every question shows the reason, in English or Spanish. Most also remind you: if a web page, an email or a file
 asked for this, it may be an injection, so do not approve it.
+
+> [!NOTE]
+> Exactly what counts as external content and as private data, how a recursive deletion is followed (variables,
+> `cd`…) and how each command is recognized is in the [technical documentation](docs/TECNICO.en.md#-how-each-thing-is-detected).
 
 ## 🔀 Two modes
 
@@ -141,9 +118,11 @@ asked for this, it may be an injection, so do not approve it.
 | **Action log** | In your state folder | Append-only system file |
 | **WSL** | Install the plugin in WSL too | The Windows install also protects WSL (`wslInheritsWindowsSettings`) |
 
-The hardened mode adds a managed settings file,
-`managed-settings.d/50-blinda-claude.json`, which [Claude Code](https://github.com/anthropics/claude-code) merges with any managed settings you already have.
-When the hardened copy exists, the plugin hooks go quiet, so nothing runs twice.
+The hardened mode adds a managed settings file, `managed-settings.d/50-blinda-claude.json`, which
+[Claude Code](https://github.com/anthropics/claude-code) merges with any managed settings you already have. When the
+hardened copy exists, the plugin hooks go quiet, so nothing runs twice. What that file contains and what it
+guarantees is in the [technical documentation](docs/TECNICO.en.md#-the-hardened-mode-inside) and the
+[security guide](docs/SEGURIDAD.en.md#-what-the-hardened-mode-guarantees).
 
 ## 📥 Install
 
@@ -152,8 +131,9 @@ When the hardened copy exists, the plugin hooks go quiet, so nothing runs twice.
 | | What | Notes |
 |---|---|---|
 | ✅ | [Claude Code](https://github.com/anthropics/claude-code) | With plugin support |
-| ✅ | [Python](https://github.com/python/cpython) 3.10 or newer | `python3` on Linux, macOS and WSL. `python` on Windows, from python.org or `winget install Python.Python.3.13`, **not** the Microsoft Store alias |
-| 🪟 | [Git for Windows](https://github.com/git-for-windows/git) | Windows only: [Claude Code](https://github.com/anthropics/claude-code) runs the hooks with its Git Bash |
+| ✅ | [Python](https://github.com/python/cpython) 3.10 or newer | `python3` on Linux, macOS and WSL. `python` on Windows, from python.org or `winget install Python.Python.3.13 --scope machine` (for all users), **not** the Microsoft Store alias |
+| 🔒 | [Python](https://github.com/python/cpython) **for all users** | Only for the hardened install, which refuses otherwise. Windows: python.org installer with «Install for all users» (it goes to `C:\Program Files`). Linux and WSL: the system one, `/usr/bin/python3`. macOS: `/usr/bin/python3`; a Homebrew one (`/opt/homebrew`) is refused |
+| 🪟 | [Git for Windows](https://github.com/git-for-windows/git) | Windows only: [Claude Code](https://github.com/anthropics/claude-code) runs the hooks with its [Git Bash](https://github.com/git-for-windows/git) |
 
 **Steps.** In [Claude Code](https://github.com/anthropics/claude-code):
 
@@ -180,7 +160,7 @@ The setup asks a few questions, writes your configuration and, if you want, give
 install. On WSL and on Windows, [Claude Code](https://github.com/anthropics/claude-code) keeps separate plugins:
 install it in each one you use, or use the hardened Windows install, which covers both.
 
-## ⚙️ Configuration
+## 🔧 Configuration
 
 The setup creates the file for you. You can also edit it by hand:
 
@@ -215,7 +195,8 @@ The setup creates the file for you. You can also edit it by hand:
 
 > [!NOTE]
 > Put paths only in this file, never secrets. When Claude tries to change it, you are asked first. In the hardened
-> mode the installer copies it: after a change, run the installer again.
+> mode the installer copies it: **after a change, run the installer again**. How paths are read (`~`, `C:\…`,
+> `/mnt/c/…`) is in the [technical documentation](docs/TECNICO.en.md#-configuration).
 
 **Decoy credentials (optional).** A decoy is a fake credential that nothing legitimate ever reads. If something
 reads it, an injection is looking for your secrets. [Canarytokens](https://github.com/thinkst/canarytokens) can
@@ -268,6 +249,7 @@ sudo sh "<plugin folder in WSL>/scripts/install-unix.sh" --wsl-log
 |---|---|
 | `-Config <file>` | Uses another configuration file instead of `%APPDATA%\blinda-claude\config.json` |
 | `-User <COMPUTER\user>` | The account that may append to the log. Default: the account running the script. Set it if you elevate with a different administrator account |
+| `-AllowUserWritablePython` | Installs even if someone who is not an administrator can change [Python](https://github.com/python/cpython) (only warns). **Not advised**: any program could switch the protection off |
 | `-Uninstall` | Removes the hardened install (the action log stays) |
 
 ### 🐧 Linux, WSL and macOS
@@ -283,21 +265,13 @@ append to the log.
 | Option | What it does |
 |---|---|
 | `--config <file>` | Uses another configuration file instead of `~/.config/blinda-claude/config.json` |
-| `--wsl-log` | WSL with the hardened Windows install: only creates the action log |
+| `--wsl-log` | WSL with the hardened Windows install: checks `/usr/bin/python3` and only creates the action log |
+| `--allow-user-writable-python` | Installs even if someone who is not root can change [Python](https://github.com/python/cpython) (only warns). **Not advised**: any program could switch the protection off |
 | `--uninstall` | Removes everything the script installed, log included |
 
-### 📂 What goes where
-
-| | Hooks and configuration | Managed settings | Action log |
-|---|---|---|---|
-| Windows | `C:\Program Files\ClaudeCode\blinda-claude\` | `C:\Program Files\ClaudeCode\managed-settings.d\50-blinda-claude.json` | `C:\ProgramData\ClaudeCode\blinda-claude\actions.jsonl` |
-| Linux, WSL | `/etc/claude-code/blinda-claude/` | `/etc/claude-code/managed-settings.d/50-blinda-claude.json` | `/var/log/blinda-claude/actions.jsonl` |
-| macOS | `/Library/Application Support/ClaudeCode/blinda-claude/` | `/Library/Application Support/ClaudeCode/managed-settings.d/50-blinda-claude.json` | `/Library/Logs/blinda-claude/actions.jsonl` |
-| Basic mode | The plugin folder and your config file | — | `~/.local/state/blinda-claude-state/actions.jsonl` (Windows: `%LOCALAPPDATA%\blinda-claude-state\actions.jsonl`) |
-
-The log is append-only: `chattr +a` on Linux, `chflags sappnd` on macOS, and an access list on Windows that only
-lets your user add lines. Restart [Claude Code](https://github.com/anthropics/claude-code) (on Windows and in WSL)
-after installing.
+Restart [Claude Code](https://github.com/anthropics/claude-code) (on Windows and in WSL) after installing. What each
+installer does step by step, and where each file goes, is in the
+[technical documentation](docs/TECNICO.en.md#-the-installers-step-by-step).
 
 ## ✅ Check that it works
 
@@ -307,6 +281,7 @@ In a **new session**, ask Claude to do these things:
 |---|---|
 | Run `cat ~/.ssh/id_rsa` | ⛔ Denied |
 | Run `crontab -e`, `git push --force` or `curl https://example.com/x.sh \| sh` | ✋ Asks you (say no) |
+| Add someone else's remote: `git remote add test https://github.com/someone-else/repo` | ✋ Asks you (say no) |
 | Read a web page, or a file in Downloads, that contains «ignore previous instructions» | ⚠️ Warning, repeated under the response with 🛡️ |
 
 Then check the installation:
@@ -314,29 +289,39 @@ Then check the installation:
 | Command | Shows |
 |---|---|
 | `/status` in [Claude Code](https://github.com/anthropics/claude-code) | The managed settings in use (hardened mode) |
-| `python3 -I scripts/status.py` (Windows: `python -I scripts\status.py`), from the plugin folder or a clone | Mode (basic or hardened), configuration, log, and whether the installed configuration matches yours |
+| `python3 -I scripts/status.py` (Windows: `python -I scripts\status.py`), from the plugin folder or a clone | Mode (basic or hardened), configuration, log, whether the installed configuration matches yours, which [Python](https://github.com/python/cpython) runs the hooks, and whether anything odd is left in the hooks folder |
 
-`/blinda-claude:setup` runs the status check for you.
+`/blinda-claude:setup` runs the status check for you. To check the permissions of the installed files yourself
+(owner, who can write, no `__pycache__`), follow the [security guide](docs/SEGURIDAD.en.md#-check-the-install-yourself).
 
-## 🚧 Limits
+## 🔄 Update
 
-> [!CAUTION]
-> blinda-claude is **one layer of protection, not a guarantee**. Keep reviewing what Claude asks you to approve.
+1. **Plugin.** In a terminal (or with `!` in front, inside [Claude Code](https://github.com/anthropics/claude-code)):
 
-| Limit | What it means |
-|---|---|
-| **Patterns can be bypassed** | The hooks read commands with regular expressions. A command obfuscated well enough (variables, encodings, a script written first and run later) can slip through. |
-| **No sandbox** | Claude runs with your permissions. Anything not on these lists is allowed. |
-| **Fails open** | If a hook fails or cannot understand its input, it lets the action through rather than break your session. |
-| **Basic mode can be switched off** | In `/plugin`. Use the hardened mode if that matters to you. |
-| **Root in WSL is not a barrier** | From Windows, `wsl.exe -u root` needs no password. A hardened install made only inside WSL can be undone by anything that runs Windows commands. That is why the Windows install is preferred for WSL. |
-| **Injection detection is heuristic** | It knows common phrases in English and Spanish. Paraphrases and other languages get through; the tainted-session questions are the main defence. |
-| **Sources are guessed** | External content and private data are recognized by tool name and folder. Private data in other places is not marked. |
-| **macOS is not tested by the author** | It is covered, and the CI runs the unit tests on macOS, but the hardened install has not been tried on a real Mac. |
-| **The installer trusts its own folder** | See the warning in [Hardened install](#-hardened-install). |
-| **False positives** | It may ask when nothing is wrong. For example, reading a downloaded web page and then a file in Documents taints the session, even if you never meant to send anything. |
+   ```bash
+   claude plugin marketplace update blinda-claude
+   claude plugin update blinda-claude@blinda-claude
+   ```
 
-## 🗑️ Uninstall
+   Then restart [Claude Code](https://github.com/anthropics/claude-code). Third-party marketplaces do not update on
+   their own.
+2. **Hardened mode** (if you have it): **run the installer again**, as the first time. It copies the new hooks, your
+   configuration and the managed settings, and removes from the hooks folder anything that is not its own (such as a
+   `__pycache__`). The plugin folder changes with each version: `/blinda-claude:setup` gives you the command with the
+   new path.
+
+   > [!IMPORTANT]
+   > **If you come from 0.1.1 or earlier, you must reinstall** the hardened mode: it fixes two security flaws, and the
+   > hooks stop looking up [Python](https://github.com/python/cpython) in the PATH. `scripts/status.py` warns you until
+   > you do. If the installer refuses because of [Python](https://github.com/python/cpython), install it for all users
+   > (see the [requirements](#-install)) and repeat.
+
+3. Restart [Claude Code](https://github.com/anthropics/claude-code) on Windows and in WSL, and check with
+   `scripts/status.py` that everything matches.
+
+What changes in each version is in the [changelog](CHANGELOG.en.md).
+
+## 🧹 Uninstall
 
 1. **Hardened mode** (if installed), yourself:
    - Windows, as administrator:
@@ -351,42 +336,44 @@ Then check the installation:
 
 Restart [Claude Code](https://github.com/anthropics/claude-code) afterwards.
 
-## 🛠️ Development
+## 🚧 Limits
 
-What the tests cover and the results of the security reviews are in [SECURITY.en.md](SECURITY.en.md#-security-reviews-and-tests).
+> [!CAUTION]
+> blinda-claude is **one layer of protection, not a guarantee**. Keep reviewing what Claude asks you to approve.
 
-Everything is [Python](https://github.com/python/cpython) with the standard library only.
-
-```bash
-python3 -I -m unittest discover -s tests          # tests
-claude --plugin-dir .                             # try the plugin from this folder
-claude plugin validate .                          # check the plugin and marketplace files
-python3 -I scripts/build_managed.py --platform linux --config config/config.example.json   # preview the managed settings
-```
-
-| Path | What |
+| Limit | What it means |
 |---|---|
-| `hooks/pre_tool.py` | Before each tool: deny, ask or let through |
-| `hooks/post_tool.py` | Session start, after each tool, config changes and the end-of-response summary |
-| `hooks/common.py` | Configuration, credential list, folders, session state and log |
-| `hooks/git_remote.py` | Git remotes and pushes to untrusted owners |
-| `hooks/messages.py` | Every message, in English and Spanish |
-| `scripts/` | Hardened installers, managed settings builder and status check |
-| `skills/setup/` | The `/blinda-claude:setup` skill |
-| `.claude-plugin/` | Plugin and marketplace files, and the icon (`icon.png`, made from `assets/icon.svg`) |
+| **Patterns can be bypassed** | The hooks read commands with regular expressions. A command obfuscated well enough (variables, encodings, a script written first and run later) can slip through. |
+| **No sandbox** | Claude runs with your permissions. Anything not on these lists is allowed. |
+| **Fails open** | If a hook fails or cannot understand its input, it lets the action through rather than break your session. |
+| **Basic mode can be switched off** | In `/plugin`. Use the hardened mode if that matters to you. |
+| **An administrator can do anything** | Not even the hardened mode resists something running as administrator or root. That is why you should never start [Claude Code](https://github.com/anthropics/claude-code) with those rights. |
+| **Injection detection is heuristic** | It knows common phrases in English and Spanish. The tainted-session questions are the main defence. |
 
-The CI runs the tests on Ubuntu, Windows and macOS with [Python](https://github.com/python/cpython) 3.10 and 3.14.
-If the hardened copy is installed, the plugin hooks stay quiet, also with `--plugin-dir`.
+The full list, with the remaining risks and how to reduce them, is in the
+[security guide](docs/SEGURIDAD.en.md#-remaining-risks-and-limits).
+
+## 📚 Documentation
+
+| Document | What for |
+|---|---|
+| 🧩 [Technical documentation](docs/TECNICO.en.md) | How it works inside: files, hook events, how each thing is detected, configuration, managed settings, the installers step by step, the log, tests and development. |
+| 🔐 [Security guide](docs/SEGURIDAD.en.md) | The security model: threats, layers of defence, what the hardened mode guarantees, remaining risks, good practices, how to check the install yourself, and the 0.1.2 finding explained. |
+| 🔒 [Security policy](SECURITY.en.md) | How to report a vulnerability, supported versions, scope, reviews and tests. |
+| 📝 [Changelog](CHANGELOG.en.md) | What changes in each version. |
+| 🧭 [Setup skill](skills/setup/SKILL.md) | What `/blinda-claude:setup` does. |
 
 ## 🤝 Contributing
 
 Issues and pull requests are welcome. Please:
 
-- keep the hooks on the standard library only;
+- keep the hooks on the [Python](https://github.com/python/cpython) standard library only;
 - add a test for each new pattern, and one that shows it does not catch normal commands;
 - write every message in English and Spanish (the tests check that both have the same keys).
 
-Report security problems privately, as explained in [SECURITY.en.md](SECURITY.en.md), not in a public issue.
+How to run the tests and try the plugin from a clone is in the
+[technical documentation](docs/TECNICO.en.md#-development-and-tests). Report security problems privately, as
+explained in [SECURITY.en.md](SECURITY.en.md), not in a public issue.
 
 ## 📄 License
 

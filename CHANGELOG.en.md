@@ -11,15 +11,48 @@ All notable changes to blinda-claude are listed here. Newest first.
 - **Hooks folder on Windows**: if [Claude Code](https://github.com/anthropics/claude-code) ever ran as administrator,
   [Python](https://github.com/python/cpython) created a `__pycache__` folder next to the hooks. Because of the
   `CREATOR OWNER` rule of `Program Files`, that folder stayed writable by the user, who could leave code there that
-  Python would load instead of the protected `.py` files. Now:
+  [Python](https://github.com/python/cpython) would load instead of the protected `.py` files. Now:
   - the hooks run with `python -B` and do not write `__pycache__`;
   - the Windows installer makes the Administrators group the owner of the installed folders and files (the owner
     can always change the permissions) and gives them explicit permissions without `CREATOR OWNER`: full control for
     Administrators and SYSTEM, read for users;
   - both installers remove anything that is not theirs from the hooks folder, without following links;
   - `scripts/status.py` warns if anything like that is left.
+- **Interpreter of the hardened hooks**: it was looked up as `python3` or `python` in the PATH. A fake `python3` in a
+  folder the user can write, such as `~/.local/bin` (which on many systems comes before `/usr/bin`), silently switched
+  the hardened hooks off; the `deny`/`ask` rules and the auto mode rules still applied. Now:
+  - the hardened hooks run the **absolute path** of the interpreter, fixed at install time; in WSL, with the Windows
+    install, always `/usr/bin/python3`;
+  - if that interpreter is missing, the hook that runs before each tool exits with code 2 and
+    [Claude Code](https://github.com/anthropics/claude-code) blocks the action instead of running it unprotected; the
+    other hooks exit with 1 (a visible error that does not block), because 2 in the `Stop` hook would keep Claude from
+    ever finishing its answer;
+  - the installers refuse to install if anyone other than an administrator or root can change the interpreter or the
+    folders it is in. New options to go on anyway, with a warning: `-AllowUserWritablePython` (Windows) and
+    `--allow-user-writable-python` (Linux, WSL and macOS). `install-unix.sh --wsl-log` also checks `/usr/bin/python3`;
+  - in the hardened mode, writing to `~/.local/bin` or `~/bin` (folders that often come first in the PATH) with the
+    file tools asks for confirmation;
+  - `scripts/build_managed.py` accepts `--python` and `--wsl-python`;
+  - `scripts/status.py` shows the hooks interpreter and warns if the hooks look it up in the PATH (an install from an
+    older version).
 
-  If you already had the hardened mode, run the installer again.
+  In basic mode, the plugin hooks still use the `python3` or `python` found in the PATH.
+- **Log on Windows**: the installer stops if it cannot set the permissions of the action log, instead of going on
+  silently.
+
+  If you already had the hardened mode, run the installer again: `scripts/status.py` tells you if it is needed.
+
+### 📝 Documentation
+
+- **New documents**: the [technical documentation](docs/TECNICO.en.md) (files, hook events, how each thing is
+  detected, configuration, managed settings, Windows and WSL, the installers step by step, the log,
+  `scripts/status.py`, tests and development) and the [security guide](docs/SEGURIDAD.en.md) (threat model, layers of
+  defence, what the hardened mode guarantees, remaining risks, good practices, how to check the install yourself, and
+  this finding explained step by step). Both also in Spanish.
+- **README reorganized** so you find straight away how to install, configure, check, update and uninstall, with a new
+  «Update» section and a version badge. The technical details move to the new documents.
+- `SECURITY.en.md` links to the security guide, and the setup skill reminds you never to run
+  [Claude Code](https://github.com/anthropics/claude-code) as administrator or root.
 
 ## 🩹 0.1.1 - 2026-12-17
 
