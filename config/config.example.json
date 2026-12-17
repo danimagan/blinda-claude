@@ -1,0 +1,10 @@
+{
+  "language": "en",
+  "trusted_git_owners": ["your-github-user", "your-github-org"],
+  "trusted_git_hosts": ["github.com"],
+  "project_dirs": ["~/projects"],
+  "personal_dirs": [],
+  "external_dirs": [],
+  "extra_credentials": [],
+  "decoy_paths": []
+}

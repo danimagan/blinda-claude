@@ -1,0 +1,11 @@
+{
+  "name": "blinda-claude",
+  "owner": { "name": "dmgtools", "url": "https://github.com/dmgtools" },
+  "plugins": [
+    {
+      "name": "blinda-claude",
+      "source": "./",
+      "description": "Hardens Claude Code against prompt injection, jailbreaks and data exfiltration."
+    }
+  ]
+}

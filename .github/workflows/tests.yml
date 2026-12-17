@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.10', '3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -I -m unittest discover -s tests -v
+      - name: Managed settings build
+        run: |
+          python -I scripts/build_managed.py --platform linux --config config/config.example.json
+          python -I scripts/build_managed.py --platform windows --config config/config.example.json
+          python -I scripts/build_managed.py --platform macos --config config/config.example.json
