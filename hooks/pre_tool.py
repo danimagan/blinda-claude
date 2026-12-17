@@ -83,7 +83,10 @@ IRREVERSIBLE = [
 ]
 DELETE = re.compile(r'(?i)(?:^|[\s;&|(])(rm|remove-item|rmdir|rd|del|ri)\b([^\n;&|]*)')
 RECURSIVE = re.compile(r'(?i)(?:^|\s)(?:-[a-z]*r[a-z]*|--recursive|-recurse|/s)(?=\s|$)')
-ASSIGNMENT = re.compile(r'(?:^|[\s;&|(])([A-Za-z_]\w*)=("[^"]*"|\'[^\']*\'|[^\s;&|]+)')
+SEPARATORS = re.compile(r'&&|\|\||[;|\n]')
+ASSIGNMENT = re.compile(r'([A-Za-z_]\w*)=("[^"]*"|\'[^\']*\'|[^\s;&|]*)')
+ONLY_ASSIGNMENTS = re.compile(r'^(?:export\s+)?(?:[A-Za-z_]\w*=(?:"[^"]*"|\'[^\']*\'|[^\s;&|]*)\s*)+$')
+CHANGE_DIR = re.compile(r'(?i)^(cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)(?=\s|$)(.*)$')
 
 # --- ask in a tainted session -----------------------------------------------------------------------------------
 
@@ -102,45 +105,78 @@ FILE_TOOLS = ('Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'NotebookRea
 EDIT_TOOLS = ('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
 
 
-def _inside(path, base):
+def _inside(path, folder, project):
+    """True if `path`, seen from `folder`, is inside `project`. With an unknown folder only absolute paths count."""
     if re.match(r'^[A-Za-z]:[\\/]|^\\\\', path) and not common.IS_WINDOWS:
         return False                                    # a Windows path seen from WSL: outside the project
+    path = os.path.expanduser(path)
+    if folder is None and not os.path.isabs(path):
+        return False
     try:
-        path = os.path.realpath(os.path.join(base, os.path.expanduser(path)))
-        base = os.path.realpath(base)
-        return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
+        path = os.path.realpath(os.path.join(folder or project, path))
+        project = os.path.realpath(project)
+        return path == project or path.startswith(project.rstrip(os.sep) + os.sep)
     except (OSError, ValueError):
         return False
 
 
-def _expand(target, variables):
+def _expand(text, variables):
+    """Replaces the known variables; the others stay as they are (with their $)."""
     def value(m):
         name = m.group(1) or m.group(2)
-        if name in variables:
+        if variables.get(name) is not None:
             return variables[name]
         if name == 'HOME':
             return '~'
         return m.group(0)
-    return re.sub(r'\$\{(\w+)\}|\$(\w+)', value, target)
+    return re.sub(r'\$\{(\w+)\}|\$(\w+)', value, text)
+
+
+def _change_dir(folder, command, argument, variables):
+    """The folder after a cd (or None if it cannot be known)."""
+    if folder is None or command.lower() in ('popd', 'pop-location'):
+        return None
+    parts = [p for p in argument.split() if not p.startswith('-') or p == '-']
+    target = _expand(parts[0].strip('"\'') if parts else '~', dict(variables, PWD=folder))
+    if target == '-' or '$' in target or (re.match(r'^[A-Za-z]:[\\/]', target) and not common.IS_WINDOWS):
+        return None
+    try:
+        return os.path.realpath(os.path.join(folder, os.path.expanduser(target)))
+    except (OSError, ValueError):
+        return None
 
 
 def deletes_outside(command, cwd):
     """True if there is a recursive deletion of something outside the working folder.
 
-    Variables assigned in the same command (T=/tmp/x && rm -rf "$T") are resolved; unknown ones count as outside.
+    The command is followed piece by piece, in order: variables assigned before the deletion
+    (T=build && rm -rf "$T") are resolved, and cd changes the folder paths are seen from. What cannot be known
+    (unknown variables, cd to something variable or inside a subshell) counts as outside.
     """
-    variables = {m.group(1): m.group(2).strip('"\'') for m in ASSIGNMENT.finditer(command)}
-    for m in DELETE.finditer(command):
-        if not RECURSIVE.search(m.group(2)):
+    if not cwd:
+        return any(RECURSIVE.search(m.group(2)) for m in DELETE.finditer(command))
+    variables = {'CLAUDE_PROJECT_DIR': cwd}
+    folder = cwd
+    for piece in SEPARATORS.split(command):
+        stripped = piece.strip()
+        if ONLY_ASSIGNMENTS.match(stripped):
+            for m in ASSIGNMENT.finditer(stripped):
+                variables[m.group(1)] = _expand(m.group(2).strip('"\''), dict(variables, PWD=folder))
             continue
-        for target in (w.strip('"\'') for w in m.group(2).split()):
-            if target.startswith('-') or target.lower() in ('/s', '/q'):
+        change = CHANGE_DIR.match(stripped.lstrip('( '))
+        if change:
+            folder = None if re.search(r'[()`]', stripped) else _change_dir(folder, change.group(1),
+                                                                             change.group(2), variables)
+            continue
+        for m in DELETE.finditer(piece):
+            if not RECURSIVE.search(m.group(2)):
                 continue
-            target = _expand(target, variables)
-            if target.startswith(('$PWD', '${PWD}', '$CLAUDE_PROJECT_DIR', '${CLAUDE_PROJECT_DIR}')):
-                continue
-            if '$' in target or not cwd or not _inside(target, cwd):
-                return True
+            for target in (w.strip('"\'') for w in m.group(2).split()):
+                if target.startswith('-') or target.lower() in ('/s', '/q'):
+                    continue
+                target = _expand(target, dict(variables, PWD=folder))
+                if '$' in target or not _inside(target, folder, cwd):
+                    return True
     return False
 
 

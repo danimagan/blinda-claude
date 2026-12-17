@@ -43,6 +43,8 @@ COMMANDS = re.compile(r'(?i)\b(?:curl|wget|iwr|irm)\b[^\n|]{0,200}\|\s*(?:sudo\s
                       r'|\biex\s*\(\s*(?:irm|iwr|new-object)|\bgit\s+remote\s+(?:add|set-url)\b'
                       r'|--upload-file\b|\bgit\s+push\s+--mirror\b')
 LONG_BASE64 = re.compile(r'[A-Za-z0-9+/]{400,}={0,2}')
+# Images and PDFs: Read returns them as base64, which is not an injection signal.
+BINARY = re.compile(r'(?i)\.(?:png|jpe?g|gif|webp|bmp|ico|tiff?|pdf)$')
 
 # Invisible text. ZWJ (U+200D) and variation selectors do not count: emoji use them.
 UNICODE_TAGS = re.compile('[\U000E0000-\U000E007F]')
@@ -88,8 +90,15 @@ def _clean(text, lang):
     return DIRECTION.sub('', ZERO_WIDTH.sub('', text))
 
 
-def signals(text, external, lang='en'):
-    """List of prompt-injection signals found."""
+def is_binary(name, tool_input, response):
+    """True if the tool returned an image or a PDF."""
+    if isinstance(response, dict) and response.get('type') in ('image', 'pdf'):
+        return True
+    return name == 'Read' and bool(BINARY.search(str((tool_input or {}).get('file_path') or '')))
+
+
+def signals(text, external, lang='en', binary=False):
+    """List of prompt-injection signals found (no base64 check in images and PDFs)."""
     found = []
     tags, zero_width, direction = invisible(text)
     if tags:
@@ -101,6 +110,8 @@ def signals(text, external, lang='en'):
     if external:
         for expr, key in ((PHRASES, 'sig.phrases'), (FAKE_TAGS, 'sig.fake_tags'), (COMMANDS, 'sig.commands'),
                           (LONG_BASE64, 'sig.base64')):
+            if binary and expr is LONG_BASE64:
+                continue
             m = expr.search(text)
             if m:
                 sample = re.sub(r'\s+', ' ', m.group())[:80]
@@ -138,7 +149,7 @@ def process(event, config=None, state_folder=None, log_path=None):
     response = event.get('tool_response')
     if response is not None and kind == 'PostToolUse':
         text = text_of(response)[:MAX_TEXT]
-        found = signals(text, bool(external), lang)
+        found = signals(text, bool(external), lang, is_binary(name, tool_input, response))
         if found:
             source = external or common.summary(name, tool_input)[:120] or name
             output = {'hookSpecificOutput': {'hookEventName': 'PostToolUse',

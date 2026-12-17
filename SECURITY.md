@@ -65,19 +65,19 @@ The full list is in the **Limits** section of the [README](README.md).
 
 ### Automated tests
 
-`tests/test_hooks.py` has 39 tests (many with sub-cases) that run on every push in GitHub Actions on Linux, Windows
-and macOS, with Python 3.10 and 3.14. They check, among other things:
+`tests/test_hooks.py` has 42 tests (many with sub-cases) that run on every push in GitHub Actions on Linux, Windows
+and macOS, with [Python](https://github.com/python/cpython) 3.10 and 3.14. They check, among other things:
 
 | Area | What is tested |
 |---|---|
 | Credentials | Every entry of the credential list is denied in shell commands and in the file tools; look-alikes (`.env.example`, `key.rs`, commit messages that mention `.env` or `sudo`) are not. |
-| Decoy | A configured decoy file is denied with an alarm; nothing happens without one. |
+| Decoy | A configured decoy file or folder is denied with an alarm, also when a command only lists the folder; the hardened deny rules cover what is inside a folder (`path/**`); nothing happens without a decoy. |
 | Root and administrator | `sudo`, `su`, `wsl -u root`, `pkexec`, `doas`, `gsudo` and privileged containers are denied. |
 | Self-protection | Writing to the managed settings, the hardened folder, the log, the session state or the plugin files is denied; changing the configuration file asks. |
-| Always asks | Download-and-run, environment dumps, persistence, irreversible git, GitHub and disk actions, recursive deletion outside the project (variables assigned in the same command are resolved). |
+| Always asks | Download-and-run, environment dumps, persistence, irreversible git, GitHub and disk actions, recursive deletion outside the project. The command is followed in order: variables take the value they had before the deletion, an assignment in front of `rm` does not count, `cd` changes the folder, and unknown variables or folders ask. |
 | Git remotes | Untrusted owners ask; configured owners and local paths do not. |
 | Tainted session | The full sequence: external content, then private data, then a network send that asks; the notice reaches the end-of-response summary. |
-| Injection | English and Spanish phrases, fake system tags, dangerous commands, invisible Unicode text (removed from the output, keeping its shape); emoji flags and ZWJ sequences are not flagged. |
+| Injection | English and Spanish phrases, fake system tags, dangerous commands, invisible Unicode text (removed from the output, keeping its shape); emoji flags, ZWJ sequences and the base64 of images and PDFs are not flagged. |
 | Managed settings | The generated drop-in for Windows, Linux and macOS: deny rules, bypass mode disabled, hook paths, `wslInheritsWindowsSettings` only on Windows. |
 | Robustness | A bad or missing configuration gives the defaults; bad input makes the hooks do nothing. |
 
@@ -98,8 +98,8 @@ administrator, to cross a boundary.
 |---|---|---|---|
 | 1 | 🟠 Medium | The installers copied the user's configuration and the hooks with root or administrator rights and followed symbolic links. A link planted in the configuration folder (for example, to a protected system file) would have been copied into a world-readable place. | ✅ Fixed: files are opened without following links, must be plain files with a single link and under 1 MB, must be inside the expected folder, and the configuration is parsed and written back as JSON. On Windows, reparse points are refused in the file and in its folders. |
 | 2 | 🟡 Low | `install-unix.sh` found the user's home folder with `eval`. | ✅ Fixed: it reads the password database. |
-| 3 | 🟡 Low | The installers run code from a folder the user can write (the plugin folder), as any installer started from a user folder does. Something that changed those files before the install would run as root or administrator. On Windows, a Python installed only for the user is in the same situation. | 📝 Documented: the README and the setup skill say to install from a trusted copy, before Claude works on untrusted content, and the Windows installer warns about a per-user Python. |
-| 4 | ⚪ Info | When a hardened copy exists, the plugin hooks stay quiet to avoid running twice. If Claude Code does not load the managed file (for example, an old version in WSL that ignores `wslInheritsWindowsSettings`), no hook runs. | 📝 Accepted: `scripts/status.py` and `/status` show whether the managed file is loaded. |
+| 3 | 🟡 Low | The installers run code from a folder the user can write (the plugin folder), as any installer started from a user folder does. Something that changed those files before the install would run as root or administrator. On Windows, a [Python](https://github.com/python/cpython) installed only for the user is in the same situation. | 📝 Documented: the README and the setup skill say to install from a trusted copy, before Claude works on untrusted content, and the Windows installer warns about a per-user [Python](https://github.com/python/cpython). |
+| 4 | ⚪ Info | When a hardened copy exists, the plugin hooks stay quiet to avoid running twice. If [Claude Code](https://github.com/anthropics/claude-code) does not load the managed file (for example, an old version in WSL that ignores `wslInheritsWindowsSettings`), no hook runs. | 📝 Accepted: `scripts/status.py` and `/status` show whether the managed file is loaded. |
 | 5 | ✅ None | `SKILL.md` has no hidden or invisible characters; `allowed-tools` is limited to `Read` and the status script; it never tells Claude to run the installers or any elevated command. | — |
 
 These reviews lower the risk; they do not prove that there are no defects. Reports are welcome (see above).

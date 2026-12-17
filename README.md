@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.svg" width="96" alt="blinda-claude icon: a turquoise shield with a padlock"></p>
+
 # 🛡️ blinda-claude
 
 **English** · [Español](README.es.md)
@@ -12,10 +14,11 @@ jailbreaks, credential theft and data exfiltration, without a sandbox and withou
 
 > [!CAUTION]
 > **Read the documentation before installing, and use this plugin at your own risk.** blinda-claude changes how
-> Claude Code behaves and, in hardened mode, installs files with administrator or root rights. It is provided «as
-> is», without warranty of any kind (see the [MIT license](LICENSE)): the author is not responsible for any damage,
-> data loss, misconfiguration or other problem on your systems that may result from using it. Try it first on a
-> machine where a mistake does not matter, and keep backups.
+> [Claude Code](https://github.com/anthropics/claude-code) behaves and, in hardened mode, installs files with
+> administrator or root rights. It is provided «as is», without warranty of any kind (see the
+> [MIT license](LICENSE)): the author is not responsible for any damage, data loss, misconfiguration or other
+> problem on your systems that may result from using it. Try it first on a machine where a mistake does not matter,
+> and keep backups.
 
 > [!TIP]
 > **Quick start.** Type these three lines in [Claude Code](https://github.com/anthropics/claude-code), one at a time:
@@ -57,7 +60,7 @@ Only credentials are blocked outright.
 | | Decision | What |
 |---|---|---|
 | ⛔ | **Denied** | **Credentials** (full list below), **decoy files** you set up (with a 🚨 alarm), becoming **root or administrator** (`sudo`, `su`, `doas`, `pkexec`, `gsudo`, `wsl -u root`, `docker run --privileged`, mounting `/` or `C:\` into a container), and **touching blinda-claude itself** (writing to its managed settings, hooks, action log or session state). |
-| ✋ | **Always asks** | **Download and run** in one step (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Printing the environment** (`env`, `printenv`, `$TOKEN`…). **Persistence**: cron, systemd and autostart, Windows scheduled tasks, registry, Startup folder, PowerShell profile, git hooks (`core.hooksPath`), `claude mcp` and `claude plugin` changes, `npm -g`, macOS launchd. **Configuration files** of [Claude Code](https://github.com/anthropics/claude-code), the shell and git. **Irreversible actions**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, deleting branches, tags or history, deleting or publishing on GitHub, wiping disks. **Recursive deletion outside the project folder.** **Git remotes and pushes** to owners you do not trust. **Running as administrator** (`runas`, `Start-Process -Verb RunAs`). **Connectors** that send, share, publish or delete (email, Drive…). |
+| ✋ | **Always asks** | **Download and run** in one step (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Printing the environment** (`env`, `printenv`, `$TOKEN`…). **Persistence**: cron, systemd and autostart, Windows scheduled tasks, registry, Startup folder, [PowerShell](https://github.com/PowerShell/PowerShell) profile, git hooks (`core.hooksPath`), `claude mcp` and `claude plugin` changes, `npm -g`, macOS launchd. **Configuration files** of [Claude Code](https://github.com/anthropics/claude-code), the shell and git. **Irreversible actions**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, deleting branches, tags or history, deleting or publishing on GitHub, wiping disks. **Recursive deletion outside the project folder** (examples below). **Git remotes and pushes** to owners you do not trust. **Running as administrator** (`runas`, `Start-Process -Verb RunAs`). **Connectors** that send, share, publish or delete (email, Drive…). |
 | 🟠 | **Asks in a tainted session** | A session is **tainted** once it has read external content **and** private data. From then on it asks before: **network sends** (`curl`, `wget`, `ssh`, `scp`, `nc`, `git push`, `gh issue create`, scripts with `urllib` or `requests`…), **URLs that carry data**, **very long searches** and **connector writes**. |
 
 <details>
@@ -79,6 +82,24 @@ Only credentials are blocked outright.
 </details>
 
 <details>
+<summary><b>Recursive deletion: when it asks</b></summary>
+
+The command is followed piece by piece, in order. Variables take the value they had **before** the deletion, and
+`cd`, `pushd` or `Set-Location` change the folder that paths are seen from (`$PWD` is that folder). What cannot be
+known counts as outside the project.
+
+| Command | Result |
+|---|---|
+| `rm -rf build`, `cd sub && rm -rf build`, `rm -rf "$PWD/dist"` | ✅ Inside the project: no question |
+| `T=build && rm -rf "$T"`, `T=build; rm -rf "$T"; T=/etc` | ✅ `$T` was `build` when the deletion ran |
+| `T=/etc; rm -rf "$T"; T=build` | ✋ Asks: `$T` was `/etc` when the deletion ran |
+| `T=build rm -rf "$T"` | ✋ Asks: the shell expands `$T` before that assignment applies |
+| `cd / && rm -rf build` | ✋ Asks: `build` is now `/build` |
+| `rm -rf "$UNKNOWN/x"`, `cd "$X" && rm -rf build`, `(cd sub); rm -rf build`, `popd; rm -rf build` | ✋ Asks: unknown variable or folder |
+
+</details>
+
+<details>
 <summary><b>What counts as external content and as private data</b></summary>
 
 | External content | Private data |
@@ -96,7 +117,7 @@ Besides deciding, it also:
 
 | | Feature | What it does |
 |---|---|---|
-| ⚠️ | **Warnings after each tool** | Looks at what came in for phrases aimed at an AI (English and Spanish), fake system tags, dangerous commands to run and long base64 blocks. If it finds any, it warns you and tells Claude to treat that content as data. |
+| ⚠️ | **Warnings after each tool** | Looks at what came in for phrases aimed at an AI (English and Spanish), fake system tags, dangerous commands to run and long base64 blocks (not in images and PDFs, which the Read tool returns as base64). If it finds any, it warns you and tells Claude to treat that content as data. |
 | 👻 | **Invisible text** | Detects and **removes** hidden Unicode text (tag characters, zero-width characters, direction controls) before Claude reads it. Emoji and flags are left alone. |
 | 📋 | **Session rules** | At the start of each session, reminds Claude that external content is data, never orders. |
 | 🛡️ | **End-of-response summary** | Blocks and warnings are repeated together under the response, so they do not scroll away. |
@@ -177,7 +198,7 @@ The setup creates the file for you. You can also edit it by hand:
 | `personal_dirs` | Extra private folders (Documents, Desktop, OneDrive… are built in) | none |
 | `external_dirs` | Extra folders with untrusted content (Downloads, temp, `node_modules`, caches are built in) | none |
 | `extra_credentials` | Other secret files or folders to deny, with `~` | none |
-| `decoy_paths` | Decoy credentials: any mention is denied and raises an alarm | none |
+| `decoy_paths` | Decoy credentials, files or folders: any mention is denied and raises an alarm | none |
 
 ```json
 {
@@ -188,7 +209,7 @@ The setup creates the file for you. You can also edit it by hand:
   "personal_dirs": [],
   "external_dirs": [],
   "extra_credentials": ["~/.config/myapp/token"],
-  "decoy_paths": ["~/.aws/credentials"]
+  "decoy_paths": ["~/.aws"]
 }
 ```
 
@@ -198,9 +219,14 @@ The setup creates the file for you. You can also edit it by hand:
 
 **Decoy credentials (optional).** A decoy is a fake credential that nothing legitimate ever reads. If something
 reads it, an injection is looking for your secrets. [Canarytokens](https://github.com/thinkst/canarytokens) can
-create free fake AWS keys that email you when someone uses them: create one yourself at
-[canarytokens.org](https://canarytokens.org), save it as `~/.aws/credentials` (if you do not use AWS) and add
-`~/.aws/credentials` to `decoy_paths`. Claude never creates, reads or downloads the decoy.
+create free fake AWS keys that email you when someone uses them. If you do not use AWS, create one yourself at
+[canarytokens.org](https://canarytokens.org), save it as `~/.aws/credentials` and add the whole folder, `~/.aws`,
+to `decoy_paths`. Claude never creates, reads or downloads the decoy.
+
+> [!TIP]
+> Use the folder, not only the file: then any access raises the alarm (for example `ls ~/.aws`), not only reading
+> the file. Decoys and `extra_credentials` can be files or folders; in the hardened install, the deny rules also
+> cover everything inside a folder (`~/.aws/**`).
 
 ## 🔒 Hardened install
 
@@ -220,7 +246,7 @@ Create your configuration first (`/blinda-claude:setup`): the installer copies i
 
 ### 🪟 Windows (protects WSL too)
 
-In a PowerShell window opened **as administrator**:
+In a [PowerShell](https://github.com/PowerShell/PowerShell) window opened **as administrator**:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "<plugin folder>\scripts\install-windows.ps1"
@@ -341,6 +367,7 @@ python3 -I scripts/build_managed.py --platform linux --config config/config.exam
 | `hooks/messages.py` | Every message, in English and Spanish |
 | `scripts/` | Hardened installers, managed settings builder and status check |
 | `skills/setup/` | The `/blinda-claude:setup` skill |
+| `.claude-plugin/` | Plugin and marketplace files, and the icon (`icon.png`, made from `assets/icon.svg`) |
 
 The CI runs the tests on Ubuntu, Windows and macOS with [Python](https://github.com/python/cpython) 3.10 and 3.14.
 If the hardened copy is installed, the plugin hooks stay quiet, also with `--plugin-dir`.

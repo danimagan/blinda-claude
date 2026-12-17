@@ -1,6 +1,10 @@
 {
   "name": "blinda-claude",
-  "owner": { "name": "dmgtools", "url": "https://github.com/dmgtools" },
+  "description": "blinda-claude: a Claude Code plugin that hardens it against prompt injection, jailbreaks and data exfiltration.",
+  "owner": {
+    "name": "dmgtools",
+    "url": "https://github.com/dmgtools"
+  },
   "plugins": [
     {
       "name": "blinda-claude",

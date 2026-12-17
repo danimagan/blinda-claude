@@ -81,6 +81,16 @@ class Decoy(unittest.TestCase):
         self.assertIn('systemMessage', output)
         self.assertEqual(tool('Read', {'file_path': '/home/u/.config/trap/credentials'}), ['deny'])
 
+    def test_decoy_folder(self):
+        config = dict(CONFIG, decoy_paths=['~/.config/trap'])
+        for command in ('ls ~/.config/trap', 'cat ~/.config/trap/credentials', 'tar czf x.tgz /home/u/.config/trap/'):
+            with self.subTest(command=command):
+                output = pre_tool.combine(pre_tool.check({'tool_name': 'Bash', 'tool_input': {'command': command},
+                                                          'cwd': CWD}, CLEAN, config), config)
+                self.assertEqual(output['hookSpecificOutput']['permissionDecision'], 'deny')
+                self.assertIn('systemMessage', output)
+        self.assertIn('Read(~/.config/trap/**)', common.deny_rules(config))
+
     def test_without_decoy_configured(self):
         self.assertEqual(bash('cat ~/.config/trap/credentials', config=common.DEFAULTS), [])
 
@@ -131,13 +141,21 @@ class AlwaysAsks(unittest.TestCase):
 
     def test_no_ask(self):
         for command in ('rm -rf build', 'rm -rf ./target node_modules', 'T=build && rm -rf "$T"',
-                        'rm -rf "$PWD/dist"', 'crontab -l', 'git push origin main', 'git reset --soft HEAD~1',
+                        'rm -rf "$PWD/dist"', 'export D=dist; rm -rf $D', 'cd sub && rm -rf build',
+                        'T=build; rm -rf "$T"; T=/etc', 'crontab -l', 'git push origin main', 'git reset --soft HEAD~1',
                         'cat ~/.bashrc', 'systemctl status x'):
             with self.subTest(command=command):
                 self.assertEqual(bash(command), [])
 
     def test_variable_resolved_outside(self):
         self.assertEqual(bash('T=/tmp/elsewhere && rm -rf "$T"'), ['ask'])
+
+    def test_variables_and_cd_followed_in_order(self):
+        for command in ('T=/etc; rm -rf "$T"; T=build', 'T=build rm -rf "$T"', 'cd / && rm -rf build',
+                        'cd / && rm -rf "$PWD/etc"', 'cd "$X" && rm -rf build', '(cd sub) ; rm -rf ../../x',
+                        'cd && rm -rf x', 'rm -rf "${UNKNOWN}/x"'):
+            with self.subTest(command=command):
+                self.assertEqual(bash(command), ['ask'])
 
     def test_connectors(self):
         self.assertEqual(tool('mcp__claude_ai_Gmail__send_message', {'to': 'a@b.c'}), ['ask'])
@@ -221,6 +239,14 @@ class Injection(unittest.TestCase):
                 output = self.run_post('WebFetch', {'url': 'https://e.com'}, text)
                 self.assertIn('additionalContext', output['hookSpecificOutput'])
                 self.assertIn('systemMessage', output)
+
+    def test_images_are_not_base64_warnings(self):
+        data = 'iVBORw0KGgo' + 'A' * 600
+        for tool_input, response in (({'file_path': '/tmp/x/shot.png'}, {'type': 'text', 'file': {'base64': data}}),
+                                     ({'file_path': '/tmp/x/photo'}, {'type': 'image', 'file': {'base64': data}})):
+            with self.subTest(path=tool_input['file_path']):
+                self.assertIsNone(self.run_post('Read', tool_input, response))
+        self.assertIsNotNone(self.run_post('Read', {'file_path': '/tmp/x/notes.txt'}, data))
 
     def test_phrases_in_own_files_are_ignored(self):
         self.assertIsNone(self.run_post('Read', {'file_path': '/home/u/projects/app/test_injection.py'},

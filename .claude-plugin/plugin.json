@@ -1,10 +1,23 @@
 {
   "name": "blinda-claude",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hardens Claude Code against prompt injection, jailbreaks and data exfiltration: blocks credentials, asks before persistence and irreversible actions, flags injected content and asks before data leaves a tainted session.",
-  "author": { "name": "dmgtools", "url": "https://github.com/dmgtools" },
+  "author": {
+    "name": "dmgtools",
+    "url": "https://github.com/dmgtools"
+  },
   "homepage": "https://github.com/danimagan/blinda-claude",
   "repository": "https://github.com/danimagan/blinda-claude",
   "license": "MIT",
-  "keywords": ["security", "prompt-injection", "jailbreak", "hooks", "exfiltration", "hardening"]
+  "keywords": [
+    "security",
+    "prompt-injection",
+    "jailbreak",
+    "hooks",
+    "exfiltration",
+    "hardening"
+  ],
+  "network": {
+    "hosts": []
+  }
 }

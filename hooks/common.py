@@ -190,8 +190,10 @@ def deny_rules(config=None):
         if rule not in rules:
             rules.append(rule)
     config = config or {}
-    paths = ([p for _, ps, _, _ in CREDENTIALS for p in ps] + list(config.get('extra_credentials', []))
-             + list(config.get('decoy_paths', [])))
+    paths = [p for _, ps, _, _ in CREDENTIALS for p in ps]
+    for path in list(config.get('extra_credentials', [])) + list(config.get('decoy_paths', [])):
+        path = path.rstrip('/\\')
+        paths += [path] if path.endswith('*') else [path, path + '/**']     # a configured path may be a folder
     for path in paths:
         for tool in ('Read', 'Edit'):
             add(f'{tool}({path})')

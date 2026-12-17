@@ -7,12 +7,12 @@ allowed-tools: Read, Bash(python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/status.py"),
 
 # blinda-claude setup
 
-blinda-claude protects Claude Code against prompt injection, jailbreaks and data exfiltration. This skill helps the
+blinda-claude protects [Claude Code](https://github.com/anthropics/claude-code) against prompt injection, jailbreaks and data exfiltration. This skill helps the
 user configure it and, if they want, install the hardened mode. Talk to the user in their language. The hook messages
 use the `language` setting (`en` or `es`).
 
 > [!IMPORTANT]
-> You never run the install scripts and you never use `sudo`, `su`, `runas` or an elevated PowerShell: the hooks deny
+> You never run the install scripts and you never use `sudo`, `su`, `runas` or an elevated [PowerShell](https://github.com/PowerShell/PowerShell): the hooks deny
 > it, and the hardened mode only means something if the user installs it themselves. You give the user the exact
 > command; they run it.
 
@@ -41,17 +41,20 @@ needed, with AskUserQuestion when it helps, and suggest sensible answers:
 | `project_dirs` | Where their projects live: never counted as private data, even inside Documents | Their usual code folder |
 | `personal_dirs` | Extra private folders (Documents, Desktop, Pictures, OneDrive, Google Drive, Dropbox and iCloud are built in) | Usually none |
 | `external_dirs` | Extra folders with untrusted content (Downloads, temp folders, `node_modules`, caches are built in) | Usually none |
-| `extra_credentials` | Other secret files to block (paths with `~`) | Ask if they keep tokens somewhere unusual |
-| `decoy_paths` | Decoy credentials: any mention raises an alarm | See below |
+| `extra_credentials` | Other secret files or folders to block (paths with `~`) | Ask if they keep tokens somewhere unusual |
+| `decoy_paths` | Decoy credentials, files or folders: any mention raises an alarm | See below |
 
 Write the file with the Write tool. The hook asks the user to confirm changes to it: that is expected. Never put
 secrets in the file, only paths.
 
 **Decoy credentials (optional).** A decoy is a fake credential file that nothing legitimate ever reads. If something
-reads it, an injection is looking for secrets. The free [Canarytokens](https://canarytokens.org) service can create
-fake AWS keys that email the user when someone uses them. If the user does not use AWS, it is a good decoy: they
-create the token on that site themselves and save it as `~/.aws/credentials`, then you add `~/.aws/credentials` to
-`decoy_paths`. You never create, read or download the decoy yourself.
+reads it, an injection is looking for secrets. The free [Canarytokens](https://github.com/thinkst/canarytokens)
+service ([canarytokens.org](https://canarytokens.org)) can create fake AWS keys that email the user when someone uses
+them. If the user does not use AWS, it is a good decoy: they create the token on that site themselves and save it as
+`~/.aws/credentials`, then you add the whole folder, `~/.aws`, to `decoy_paths`. A folder is better than the file:
+any access raises the alarm (for example `ls ~/.aws`), not only reading the file, and in the hardened install the
+deny rules also cover everything inside it (`~/.aws/**`). The same goes for folders in `extra_credentials`. You
+never create, read or download the decoy yourself.
 
 ## 3. Hardened mode (optional, recommended)
 
@@ -67,16 +70,17 @@ Explain the difference in two or three lines:
 If the user wants it, give them the command for their system, with the plugin folder written out in full (print
 `${CLAUDE_PLUGIN_ROOT}`):
 
-- **Windows (protects WSL too):** in a PowerShell opened as administrator:
+- **Windows (protects WSL too):** in a [PowerShell](https://github.com/PowerShell/PowerShell) opened as
+  administrator:
   `powershell -ExecutionPolicy Bypass -File "<plugin folder>\scripts\install-windows.ps1"`.
   Then, in WSL, for the log there too: `sudo sh "<plugin folder in WSL>/scripts/install-unix.sh" --wsl-log`.
 - **Linux, WSL without Windows install, macOS:** `sudo sh "<plugin folder>/scripts/install-unix.sh"`.
-  They can type it in Claude Code as `! sudo sh "..."` so the output lands in the conversation.
+  They can type it in [Claude Code](https://github.com/anthropics/claude-code) as `! sudo sh "..."` so the output lands in the conversation.
 
 Tell the user to install from a copy they trust: the installer runs as administrator or root and copies the hooks
 from the plugin folder, which their user can write. It is best done before Claude works on untrusted content.
 
-After a configuration change, the installer must run again to copy it. Then restart Claude Code, run the status
+After a configuration change, the installer must run again to copy it. Then restart [Claude Code](https://github.com/anthropics/claude-code), run the status
 script again, and check `/status` (it lists the managed settings).
 
 ## 4. Check that it works

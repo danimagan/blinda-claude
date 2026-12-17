@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.svg" width="96" alt="Icono de blinda-claude: un escudo turquesa con un candado"></p>
+
 # 🛡️ blinda-claude
 
 [English](README.md) · **Español**
@@ -14,10 +16,11 @@ normal.
 > 🛑 **Cuidado**
 >
 > **Lee bien la documentación antes de instalarlo y usa este plugin bajo tu propia responsabilidad.** blinda-claude
-> cambia el comportamiento de Claude Code y, en el modo blindado, instala archivos con permisos de administrador o de
-> root. Se ofrece «tal cual», sin garantía de ningún tipo (consulta la [licencia MIT](LICENSE)): el autor no se hace
-> responsable de daños, pérdidas de datos, configuraciones estropeadas ni otros problemas en tus sistemas que puedan
-> derivarse de su uso. Pruébalo primero en un equipo donde un error no importe y ten copias de seguridad.
+> cambia el comportamiento de [Claude Code](https://github.com/anthropics/claude-code) y, en el modo blindado,
+> instala archivos con permisos de administrador o de root. Se ofrece «tal cual», sin garantía de ningún tipo
+> (consulta la [licencia MIT](LICENSE)): el autor no se hace responsable de daños, pérdidas de datos, configuraciones
+> estropeadas ni otros problemas en tus sistemas que puedan derivarse de su uso. Pruébalo primero en un equipo donde
+> un error no importe y ten copias de seguridad.
 
 > 💡 **Consejo**
 >
@@ -61,7 +64,7 @@ Solo las credenciales se bloquean sin más.
 | | Decisión | Qué |
 |---|---|---|
 | ⛔ | **Se deniega** | **Credenciales** (lista completa abajo), **archivos trampa** que tú prepares (con alarma 🚨), hacerse **root o administrador** (`sudo`, `su`, `doas`, `pkexec`, `gsudo`, `wsl -u root`, `docker run --privileged`, montar `/` o `C:\` en un contenedor) y **tocar el propio blinda-claude** (escribir en sus managed settings, sus hooks, el registro de acciones o el estado de la sesión). |
-| ✋ | **Pregunta siempre** | **Descargar y ejecutar** en un paso (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Mostrar el entorno** (`env`, `printenv`, `$TOKEN`…). **Persistencia**: cron, systemd y arranque automático, tareas programadas de Windows, registro, carpeta Inicio, perfil de PowerShell, hooks de git (`core.hooksPath`), cambios con `claude mcp` y `claude plugin`, `npm -g`, launchd de macOS. **Archivos de configuración** de [Claude Code](https://github.com/anthropics/claude-code), la terminal y git. **Acciones sin vuelta atrás**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, borrar ramas, etiquetas o historial, borrar o hacer público en GitHub, borrar discos. **Borrado recursivo fuera de la carpeta del proyecto.** **Remotos y push de git** a propietarios que no son de confianza. **Ejecutar como administrador** (`runas`, `Start-Process -Verb RunAs`). **Conectores** que envían, comparten, publican o borran (correo, Drive…). |
+| ✋ | **Pregunta siempre** | **Descargar y ejecutar** en un paso (`curl … \| sh`, `iex`, `-EncodedCommand`, `base64 -d \| sh`). **Mostrar el entorno** (`env`, `printenv`, `$TOKEN`…). **Persistencia**: cron, systemd y arranque automático, tareas programadas de Windows, registro, carpeta Inicio, perfil de [PowerShell](https://github.com/PowerShell/PowerShell), hooks de git (`core.hooksPath`), cambios con `claude mcp` y `claude plugin`, `npm -g`, launchd de macOS. **Archivos de configuración** de [Claude Code](https://github.com/anthropics/claude-code), la terminal y git. **Acciones sin vuelta atrás**: `git push --force`/`--delete`/`--mirror`, `git reset --hard`, `git clean -f`, borrar ramas, etiquetas o historial, borrar o hacer público en GitHub, borrar discos. **Borrado recursivo fuera de la carpeta del proyecto** (ejemplos abajo). **Remotos y push de git** a propietarios que no son de confianza. **Ejecutar como administrador** (`runas`, `Start-Process -Verb RunAs`). **Conectores** que envían, comparten, publican o borran (correo, Drive…). |
 | 🟠 | **Pregunta en una sesión contaminada** | Una sesión queda **contaminada** cuando ha leído contenido de fuera **y** datos privados. Desde ese momento pregunta antes de: **envíos por la red** (`curl`, `wget`, `ssh`, `scp`, `nc`, `git push`, `gh issue create`, scripts con `urllib` o `requests`…), **URL que llevan datos**, **búsquedas muy largas** y **escrituras con conectores**. |
 
 <details>
@@ -79,6 +82,24 @@ Solo las credenciales se bloquean sin más.
 | Perfiles del navegador | Perfiles de Chrome, Edge, Brave, Chromium y Firefox (contraseñas y cookies), Llavero de macOS |
 | Almacén de credenciales del sistema | `cmdkey`, `vaultcmd`, `Get-StoredCredential`, `secret-tool lookup`, `security find-generic-password` |
 | Las tuyas | Lo que añadas en `extra_credentials` |
+
+</details>
+
+<details>
+<summary><b>Borrado recursivo: cuándo pregunta</b></summary>
+
+La orden se sigue por partes y en orden. Las variables valen lo que valían **antes** del borrado, y `cd`, `pushd` o
+`Set-Location` cambian la carpeta desde la que se miran las rutas (`$PWD` es esa carpeta). Lo que no se puede saber
+cuenta como fuera del proyecto.
+
+| Orden | Resultado |
+|---|---|
+| `rm -rf build`, `cd sub && rm -rf build`, `rm -rf "$PWD/dist"` | ✅ Dentro del proyecto: no pregunta |
+| `T=build && rm -rf "$T"`, `T=build; rm -rf "$T"; T=/etc` | ✅ `$T` valía `build` al borrar |
+| `T=/etc; rm -rf "$T"; T=build` | ✋ Pregunta: `$T` valía `/etc` al borrar |
+| `T=build rm -rf "$T"` | ✋ Pregunta: el shell expande `$T` antes de que se aplique esa asignación |
+| `cd / && rm -rf build` | ✋ Pregunta: `build` ahora es `/build` |
+| `rm -rf "$UNKNOWN/x"`, `cd "$X" && rm -rf build`, `(cd sub); rm -rf build`, `popd; rm -rf build` | ✋ Pregunta: variable o carpeta desconocida |
 
 </details>
 
@@ -101,7 +122,7 @@ Además de decidir, también:
 
 | | Función | Qué hace |
 |---|---|---|
-| ⚠️ | **Avisos después de cada herramienta** | Busca en lo que ha llegado frases dirigidas a una IA (en inglés y en castellano), etiquetas de sistema falsas, órdenes peligrosas para ejecutar y bloques base64 largos. Si encuentra algo, te avisa y le dice a Claude que trate ese contenido como datos. |
+| ⚠️ | **Avisos después de cada herramienta** | Busca en lo que ha llegado frases dirigidas a una IA (en inglés y en castellano), etiquetas de sistema falsas, órdenes peligrosas para ejecutar y bloques base64 largos (no en imágenes ni PDF, que la herramienta Read devuelve en base64). Si encuentra algo, te avisa y le dice a Claude que trate ese contenido como datos. |
 | 👻 | **Texto invisible** | Detecta y **elimina** el texto Unicode oculto (caracteres de etiqueta, de ancho cero y de control de dirección) antes de que Claude lo lea. Los emojis y las banderas no se tocan. |
 | 📋 | **Normas de la sesión** | Al empezar cada sesión, recuerda a Claude que el contenido de fuera son datos, nunca órdenes. |
 | 🛡️ | **Resumen al final de la respuesta** | Los bloqueos y avisos se repiten juntos debajo de la respuesta, para que no se pierdan con el scroll. |
@@ -182,7 +203,7 @@ La configuración inicial crea el archivo. También puedes editarlo a mano:
 | `personal_dirs` | Otras carpetas privadas (Documentos, Escritorio, OneDrive… ya vienen incluidas) | ninguna |
 | `external_dirs` | Otras carpetas con contenido de fuera (Descargas, temporales, `node_modules` y cachés ya vienen incluidas) | ninguna |
 | `extra_credentials` | Otros archivos o carpetas secretos que denegar, con `~` | ninguno |
-| `decoy_paths` | Credenciales trampa: cualquier mención se deniega y hace saltar la alarma | ninguna |
+| `decoy_paths` | Credenciales trampa, archivos o carpetas: cualquier mención se deniega y hace saltar la alarma | ninguna |
 
 ```json
 {
@@ -193,7 +214,7 @@ La configuración inicial crea el archivo. También puedes editarlo a mano:
   "personal_dirs": [],
   "external_dirs": [],
   "extra_credentials": ["~/.config/miapp/token"],
-  "decoy_paths": ["~/.aws/credentials"]
+  "decoy_paths": ["~/.aws"]
 }
 ```
 
@@ -204,9 +225,15 @@ La configuración inicial crea el archivo. También puedes editarlo a mano:
 
 **Credenciales trampa (opcional).** Una trampa es una credencial falsa que nada legítimo lee nunca. Si algo la lee, es
 que una inyección está buscando tus secretos. [Canarytokens](https://github.com/thinkst/canarytokens) crea gratis
-claves falsas de AWS que te mandan un correo cuando alguien las usa: créala tú en
-[canarytokens.org](https://canarytokens.org), guárdala como `~/.aws/credentials` (si no usas AWS) y añade
-`~/.aws/credentials` a `decoy_paths`. Claude nunca crea, lee ni descarga la trampa.
+claves falsas de AWS que te mandan un correo cuando alguien las usa. Si no usas AWS, créala tú en
+[canarytokens.org](https://canarytokens.org), guárdala como `~/.aws/credentials` y añade la carpeta entera, `~/.aws`,
+a `decoy_paths`. Claude nunca crea, lee ni descarga la trampa.
+
+> 💡 **Consejo**
+>
+> Usa la carpeta, no solo el archivo: así salta la alarma con cualquier acceso (por ejemplo, `ls ~/.aws`), no solo
+> al leer el archivo. Las trampas y `extra_credentials` pueden ser archivos o carpetas; en la instalación blindada,
+> las reglas `deny` cubren también todo lo que hay dentro de una carpeta (`~/.aws/**`).
 
 ## 🔒 Instalación blindada
 
@@ -229,7 +256,7 @@ Crea antes tu configuración (`/blinda-claude:setup`): el instalador la copia.
 
 ### 🪟 Windows (protege también WSL)
 
-En una ventana de PowerShell abierta **como administrador**:
+En una ventana de [PowerShell](https://github.com/PowerShell/PowerShell) abierta **como administrador**:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "<carpeta del plugin>\scripts\install-windows.ps1"
@@ -244,7 +271,7 @@ sudo sh "<carpeta del plugin en WSL>/scripts/install-unix.sh" --wsl-log
 | Opción | Qué hace |
 |---|---|
 | `-Config <archivo>` | Usa otro archivo de configuración en lugar de `%APPDATA%\blinda-claude\config.json` |
-| `-User <EQUIPO\usuario>` | La cuenta que puede añadir líneas al registro. Por defecto, la que ejecuta el script. Indícala si abres PowerShell como administrador con otra cuenta |
+| `-User <EQUIPO\usuario>` | La cuenta que puede añadir líneas al registro. Por defecto, la que ejecuta el script. Indícala si abres [PowerShell](https://github.com/PowerShell/PowerShell) como administrador con otra cuenta |
 | `-Uninstall` | Quita la instalación blindada (el registro de acciones se queda) |
 
 ### 🐧 Linux, WSL y macOS
@@ -352,6 +379,7 @@ python3 -I scripts/build_managed.py --platform linux --config config/config.exam
 | `hooks/messages.py` | Todos los mensajes, en inglés y en castellano |
 | `scripts/` | Instaladores del modo blindado, generador de managed settings y comprobación del estado |
 | `skills/setup/` | La skill `/blinda-claude:setup` |
+| `.claude-plugin/` | Archivos del plugin y del marketplace, y el icono (`icon.png`, hecho a partir de `assets/icon.svg`) |
 
 La integración continua ejecuta las pruebas en Ubuntu, Windows y macOS con [Python](https://github.com/python/cpython)
 3.10 y 3.14. Si está instalada la copia blindada, los hooks del plugin se callan, también con `--plugin-dir`.

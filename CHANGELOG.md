@@ -2,6 +2,37 @@
 
 All notable changes to blinda-claude are listed here. Newest first.
 
+## 🩹 0.1.1 - 2026-12-17
+
+### ✨ Added
+
+- **Plugin icon**: `.claude-plugin/icon.png` (1024 px), with its source in `assets/icon.svg` (a turquoise shield
+  with a padlock). It also heads the README.
+- **Marketplace description**, and `plugin.json` declares `network.hosts: []`: the plugin does not connect to
+  anything. `claude plugin validate` now only warns about the name.
+
+### 🔧 Changed
+
+- **Decoy as a folder**: the documentation and the setup skill now suggest adding the whole `~/.aws` folder to
+  `decoy_paths`, not only `~/.aws/credentials`, if you do not use AWS. Then any access raises the alarm (for
+  example `ls ~/.aws`), not only reading the file.
+
+### 🐛 Fixed
+
+- **Recursive deletion outside the project** (security fix). The command is now followed piece by piece, in order:
+  - Variables take the value they had **before** the deletion. Before, the last assignment in the command was
+    used, so `T=/etc; rm -rf "$T"; T=build` did not ask.
+  - An assignment in front of the command (`T=build rm -rf "$T"`) does not count, because the shell expands `$T`
+    before it applies: it asks.
+  - `cd`, `pushd` and `Set-Location` change the folder that paths are seen from: `cd / && rm -rf build` now asks,
+    and `$PWD` means that folder.
+  - What cannot be known counts as outside and asks: unknown variables, `cd` to something variable or inside a
+    subshell, and `popd`.
+- **No more false «long base64 block» warnings** when Claude reads images and PDFs: the Read tool returns them as
+  base64.
+- **Folders in `decoy_paths` and `extra_credentials`** are now fully covered in the hardened install: the deny
+  rules include their contents (`path/**`), not only the exact path.
+
 ## 🎉 0.1.0 - 2026-12-17
 
 First public release.
