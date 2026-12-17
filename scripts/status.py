@@ -5,6 +5,7 @@
 import json
 import os
 import platform
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,9 +57,24 @@ def main():
                 same = json.load(a) == json.load(b)
         except (OSError, ValueError):
             pass
-        print(f'  installed config matches the user config: {mark(same)}'
-              + ('' if same else ' (run the installer again to apply changes)'))
+        if '/mnt/' in hardened[0] and not os.path.isfile(user_config):
+            print('  installed config: the Windows one (%APPDATA%\\blinda-claude\\config.json); run this script on'
+                  ' Windows to compare it.')
+        else:
+            print(f'  installed config matches the user config: {mark(same)}'
+                  + ('' if same else ' (run the installer again to apply changes)'))
         print('  the plugin hooks stay quiet: the hardened copy does the work.')
+        # The hooks must run an absolute interpreter fixed at install time, never «python3» looked up in the PATH
+        # (older versions did): a fake python3 in a folder the user can write would switch them off.
+        try:
+            with open(dropins[0], encoding='utf-8-sig') as f:
+                command = json.load(f)['hooks']['PreToolUse'][0]['hooks'][0]['command']
+            interpreters = sorted(set(re.findall(r'exec "([^"]+)" -I -B', command)))
+            print(f'  hooks interpreter: {", ".join(interpreters) or "?"}')
+            if re.search(r'exec python', command) or not interpreters:
+                print('  WARNING: the hooks look up python in the PATH (an older version). Run the installer again.')
+        except (IndexError, OSError, ValueError, KeyError, TypeError):
+            print('  WARNING: could not read the hooks command from the managed file.')
         # Anything else in the hooks folder (a __pycache__ left by Claude Code running as administrator or root)
         # could hold code that Python loads instead of the protected .py files.
         leftovers = sorted(n for n in os.listdir(hardened[0]) if n != 'config.json' and not n.endswith('.py'))

@@ -5,6 +5,7 @@
 #   sudo sh install-unix.sh --config FILE   install with another configuration file
 #   sudo sh install-unix.sh --wsl-log       WSL with the Windows hardened install: only create the action log
 #   sudo sh install-unix.sh --uninstall     remove everything this script installed
+#   --allow-user-writable-python            install even if a non-root user can change the interpreter (not advised)
 #
 # What it does:
 #   1. copies the hooks and your configuration to <system folder>/blinda-claude (owner root, read-only for you);
@@ -21,13 +22,15 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(dirname "$HERE")
 MODE=install
 CONFIG=
+ALLOW_USER_PYTHON=no
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --config) CONFIG=$2; shift 2 ;;
         --uninstall) MODE=uninstall; shift ;;
         --wsl-log) MODE=wsl-log; shift ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        --allow-user-writable-python) ALLOW_USER_PYTHON=yes; shift ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -42,6 +45,42 @@ if [ -z "$PYTHON" ]; then
     echo "python3 is needed (3.10 or newer)." >&2
     exit 1
 fi
+
+# The hooks run one exact interpreter (its absolute path goes into the managed settings; in WSL with the Windows
+# install it is /usr/bin/python3). If a user other than root can change it or a folder above it (a per-user or
+# Homebrew install, for example), anything running as that user could switch the protection off: refuse.
+CHECK_PYTHON='
+import os, stat, sys
+problems = []
+for start in (os.path.abspath(sys.argv[1]), os.path.realpath(sys.argv[1])):
+    path = start
+    while True:
+        try:
+            st = os.lstat(path)
+        except OSError:
+            problems.append(path + ": missing")
+            break
+        # The owner can always change the item; a link has no mode of its own; in a sticky folder (/tmp) others
+        # cannot rename or remove what root owns.
+        if st.st_uid != 0:
+            problems.append(path + ": not owned by root")
+        elif not stat.S_ISLNK(st.st_mode) and st.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and \
+                not (stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX):
+            problems.append(path + ": writable by group or others")
+        if path == "/":
+            break
+        path = os.path.dirname(path)
+if problems:
+    sys.exit("\n".join(sorted(set(problems))))
+'
+check_python() {
+    if ! "$PYTHON" -I -c "$CHECK_PYTHON" "$1"; then
+        echo "The interpreter $1 can be changed by a user other than root: the hooks run it, so anything running as" \
+             "that user could switch the protection off. Use a system Python owned by root." >&2
+        [ "$ALLOW_USER_PYTHON" = yes ] || exit 1
+        echo "Continuing because of --allow-user-writable-python." >&2
+    fi
+}
 
 USER_NAME=${SUDO_USER:-root}
 USER_HOME=$("$PYTHON" -I -c 'import pwd, sys; print(pwd.getpwnam(sys.argv[1]).pw_dir)' "$USER_NAME")
@@ -131,9 +170,14 @@ uninstall)
     echo "blinda-claude hardened install removed. Restart Claude Code."
     exit 0 ;;
 wsl-log)
+    # The Windows install runs the hooks in WSL with /usr/bin/python3: check that it exists and only root can change it.
+    check_python /usr/bin/python3
     make_log
     exit 0 ;;
 esac
+
+# Before copying anything: if the interpreter is refused, the installed copy stays exactly as it was.
+check_python "$PYTHON"
 
 [ -n "$CONFIG" ] || CONFIG="$USER_HOME/.config/blinda-claude/config.json"
 if [ ! -f "$CONFIG" ]; then
@@ -151,7 +195,8 @@ if [ -n "$CONFIG" ]; then
     safe_copy config "$TARGET" "$(dirname "$CONFIG")" "$CONFIG"
     CONFIG="$TARGET/config.json"
 fi
-"$PYTHON" -I -B "$ROOT/scripts/build_managed.py" --platform "$PLATFORM" ${CONFIG:+--config "$CONFIG"} --out "$DROPIN"
+"$PYTHON" -I -B "$ROOT/scripts/build_managed.py" --platform "$PLATFORM" ${CONFIG:+--config "$CONFIG"} --out "$DROPIN" \
+    --python "$PYTHON"
 chown -R root:"$(id -gn root)" "$TARGET" "$SYSTEM/managed-settings.d"
 chmod 0755 "$SYSTEM" "$TARGET" "$SYSTEM/managed-settings.d"
 chmod 0644 "$TARGET"/* "$DROPIN"

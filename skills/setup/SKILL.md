@@ -80,6 +80,16 @@ If the user wants it, give them the command for their system, with the plugin fo
 Tell the user to install from a copy they trust: the installer runs as administrator or root and copies the hooks
 from the plugin folder, which their user can write. It is best done before Claude works on untrusted content.
 
+The hooks run one fixed [Python](https://github.com/python/cpython), and the installer refuses one that a
+non-administrator can change: on Windows it must be installed for all users (python.org «Install for all users», or
+`winget install Python.Python.3.13 --scope machine`); on Linux and WSL the system one (`/usr/bin/python3`); on macOS
+`/usr/bin/python3`, not a Homebrew one. If the installer refuses, explain why and help them install such a Python.
+
+Tell them too never to run [Claude Code](https://github.com/anthropics/claude-code) as administrator or root, nor to
+start it from the administrator terminal they used to install: with those rights it can change anything, the
+protection included. If the status script warns about unexpected items in the hooks folder, running the installer
+again removes them.
+
 After a configuration change, the installer must run again to copy it. Then restart [Claude Code](https://github.com/anthropics/claude-code), run the status
 script again, and check `/status` (it lists the managed settings).
 

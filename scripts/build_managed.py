@@ -9,6 +9,7 @@ managed-settings.json: Claude Code merges both (lists such as permissions.deny a
 import argparse
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +32,7 @@ ASK = [
     'Edit(//mnt/c/Users/*/.claude/CLAUDE.md)', 'Edit(//mnt/c/Users/*/.claude/skills/**)',
     'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(**/.mcp.json)',
     'Edit(**/.git/hooks/**)', 'Edit(**/.git/config)',
+    'Edit(~/.local/bin/**)', 'Edit(~/bin/**)',
     'Edit(~/.bashrc)', 'Edit(~/.bash_profile)', 'Edit(~/.profile)', 'Edit(~/.zshrc)', 'Edit(~/.zprofile)',
     'Edit(~/.config/systemd/**)', 'Edit(~/.config/autostart/**)', 'Edit(~/Library/LaunchAgents/**)',
     'Edit(~/Documents/PowerShell/**)', 'Edit(~/Documents/WindowsPowerShell/**)',
@@ -66,19 +68,52 @@ SOFT_DENY = [
 ]
 
 
-def command(platform, script):
+# In WSL (which inherits the Windows install) the hooks use the system interpreter, never one found in the PATH.
+WSL_PYTHON = '/usr/bin/python3'
+_UNSAFE_PATH = re.compile(r'["`$\\\n\r]')
+
+
+def interpreter(path):
+    """The absolute interpreter path written into the hook commands (forward slashes, safe inside "...")."""
+    path = (path or '').replace('\\', '/')
+    if not (path.startswith('/') or re.match(r'^[A-Za-z]:/', path)) or _UNSAFE_PATH.search(path):
+        raise ValueError(f'not a usable absolute interpreter path: {path!r}')
+    return path
+
+
+def _run(python, script):
+    # Fail closed where it is safe: if the interpreter is missing, exit code 2 in PreToolUse makes Claude Code block
+    # the tool call instead of running it without protection. The other hooks exit with 1 (a visible, non-blocking
+    # error): exit code 2 in Stop would keep Claude from ever finishing its answer, and Python could not even check
+    # stop_hook_active to break the loop.
+    code = 2 if script.endswith('/pre_tool.py') else 1
+    return (f'if [ -x "{python}" ]; then exec "{python}" -I -B "{script}"; fi; '
+            f'echo "blinda-claude: {python} not found. Reinstall the hardened mode." >&2; exit {code}')
+
+
+def command(platform, script, python=None, wsl_python=WSL_PYTHON):
+    """The hook command.
+
+    The interpreter is an absolute path fixed at install time, never «python3» looked up in the PATH: the PATH often
+    starts with folders the user can write (~/.local/bin, per-user installs), and a fake python3 there would switch
+    the hardened hooks off without a sound.
+
+    -B: Python must never write __pycache__ next to the hooks. If Claude Code ever runs as administrator or root,
+    a cache folder created there would inherit CREATOR OWNER rights on Windows and stay writable by the user, who
+    could then plant bytecode that Python loads instead of the protected .py files.
+    """
     folder, wsl_folder = FOLDERS[platform]
-    # -B: Python must never write __pycache__ next to the hooks. If Claude Code ever runs as administrator or root,
-    # a cache folder created there would inherit CREATOR OWNER rights on Windows and stay writable by the user, who
-    # could then plant bytecode that Python loads instead of the protected .py files.
-    if platform == 'windows':        # Git Bash on Windows; sh in WSL, which inherits the Windows managed settings
-        return (f'if [ -d "{wsl_folder}" ]; then exec python3 -I -B "{wsl_folder}/{script}"; '
-                f'else exec python -I -B "{folder}/{script}"; fi')
-    return f'exec python3 -I -B "{folder}/{script}"'
+    python = interpreter(python or sys.executable)
+    if platform == 'windows':        # Git Bash on Windows; WSL, which inherits the Windows managed settings
+        wsl_python = interpreter(wsl_python)
+        return (f'if [ -d "{wsl_folder}" ]; then {_run(wsl_python, f"{wsl_folder}/{script}")}; '
+                f'else {_run(python, f"{folder}/{script}")}; fi')
+    return _run(python, f'{folder}/{script}')
 
 
-def hook(platform, script, timeout=15):
-    return [{'type': 'command', 'shell': 'bash', 'command': command(platform, script), 'timeout': timeout}]
+def hook(platform, script, timeout=15, python=None, wsl_python=WSL_PYTHON):
+    return [{'type': 'command', 'shell': 'bash', 'command': command(platform, script, python, wsl_python),
+             'timeout': timeout}]
 
 
 def environment(config):
@@ -95,7 +130,9 @@ def environment(config):
     return lines
 
 
-def settings(platform, config):
+def settings(platform, config, python=None, wsl_python=WSL_PYTHON):
+    def run(script, timeout=15):
+        return hook(platform, script, timeout, python, wsl_python)
     data = {
         'enableAllProjectMcpServers': False,
         'permissions': {
@@ -105,12 +142,12 @@ def settings(platform, config):
         },
         'autoMode': {'environment': environment(config), 'hard_deny': HARD_DENY, 'soft_deny': SOFT_DENY},
         'hooks': {
-            'SessionStart': [{'hooks': hook(platform, 'post_tool.py', 10)}],
-            'PreToolUse': [{'matcher': '*', 'hooks': hook(platform, 'pre_tool.py')}],
-            'PostToolUse': [{'matcher': '*', 'hooks': hook(platform, 'post_tool.py')}],
-            'PostToolUseFailure': [{'matcher': '*', 'hooks': hook(platform, 'post_tool.py')}],
-            'ConfigChange': [{'hooks': hook(platform, 'post_tool.py', 10)}],
-            'Stop': [{'hooks': hook(platform, 'post_tool.py', 10)}],
+            'SessionStart': [{'hooks': run('post_tool.py', 10)}],
+            'PreToolUse': [{'matcher': '*', 'hooks': run('pre_tool.py')}],
+            'PostToolUse': [{'matcher': '*', 'hooks': run('post_tool.py')}],
+            'PostToolUseFailure': [{'matcher': '*', 'hooks': run('post_tool.py')}],
+            'ConfigChange': [{'hooks': run('post_tool.py', 10)}],
+            'Stop': [{'hooks': run('post_tool.py', 10)}],
         },
     }
     if platform == 'windows':
@@ -123,9 +160,16 @@ def main(argv=None):
     parser.add_argument('--platform', required=True, choices=sorted(FOLDERS))
     parser.add_argument('--config', help='blinda-claude config.json (defaults if missing)')
     parser.add_argument('--out', help='file to write (prints to stdout if missing)')
+    parser.add_argument('--python', help='absolute path of the interpreter for the hooks (default: the one running '
+                                         'this script)')
+    parser.add_argument('--wsl-python', default=WSL_PYTHON, help='interpreter in WSL (windows platform only)')
     args = parser.parse_args(argv)
     config = common.load_config(args.config) if args.config else dict(common.DEFAULTS)
-    text = json.dumps(settings(args.platform, config), indent=2, ensure_ascii=False) + '\n'
+    try:
+        data = settings(args.platform, config, args.python, args.wsl_python)
+    except ValueError as error:
+        sys.exit(f'build_managed.py: {error}')
+    text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
     if args.out:
         with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)

@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -332,7 +333,8 @@ class ManagedSettings(unittest.TestCase):
         import build_managed
         for platform in ('windows', 'linux', 'macos'):
             with self.subTest(platform=platform):
-                data = build_managed.settings(platform, CONFIG)
+                python = 'C:\\Program Files\\Python314\\python.exe' if platform == 'windows' else '/usr/bin/python3'
+                data = build_managed.settings(platform, CONFIG, python)
                 self.assertEqual(data['permissions']['disableBypassPermissionsMode'], 'disable')
                 self.assertIn('Read(~/.config/trap/credentials)', data['permissions']['deny'])
                 self.assertEqual(data.get('wslInheritsWindowsSettings', False), platform == 'windows')
@@ -341,9 +343,38 @@ class ManagedSettings(unittest.TestCase):
                     self.assertIn(build_managed.FOLDERS[platform][0], command)
                     script = 'pre_tool.py' if event == 'PreToolUse' else 'post_tool.py'
                     self.assertIn(f'/{script}"', command)
-                    # Never write __pycache__ next to the hooks (see build_managed.command).
-                    self.assertEqual(command.count(' -I -B "'), command.count('python'))
+                    # An absolute interpreter, never one from the PATH; never __pycache__ next to the hooks.
+                    # If the interpreter is missing: exit 2 (block) only before a tool runs; exit 1 elsewhere, since
+                    # exit 2 in Stop would keep Claude from ever finishing.
+                    interpreters = {'C:/Program Files/Python314/python.exe'} if platform == 'windows' else \
+                        {'/usr/bin/python3'}
+                    if platform == 'windows':
+                        interpreters.add(build_managed.WSL_PYTHON)
+                    runs = re.findall(r'exec "([^"]+)" -I -B "', command)
+                    self.assertEqual(set(runs), interpreters)
+                    self.assertNotRegex(command, r'exec python')
+                    code = 2 if event == 'PreToolUse' else 1
+                    self.assertEqual(re.findall(r'exit (\d)', command), [str(code)] * len(runs))
                 self.assertIn('github.com/octo-user/*', data['autoMode']['environment'][0])
+
+    def test_interpreter_must_be_absolute_and_safe(self):
+        import build_managed
+        for bad in ('python3', 'python', 'bin/python3', '/usr/bin/python3"; rm -rf ~ #', '/opt/$HOME/python3',
+                    'C:\\Py`x`\\python.exe', ''):
+            with self.subTest(path=bad):
+                with self.assertRaises(ValueError):
+                    build_managed.command('linux', 'pre_tool.py', bad or 'relative')
+        self.assertEqual(build_managed.interpreter('C:\\Python314\\python.exe'), 'C:/Python314/python.exe')
+
+    @unittest.skipIf(os.name == 'nt', 'runs the generated command with sh')
+    def test_missing_interpreter_blocks(self):
+        import build_managed
+        for script, code in (('pre_tool.py', 2), ('post_tool.py', 1)):
+            with self.subTest(script=script):
+                command = build_managed.command('linux', script, '/nonexistent/python3')
+                result = subprocess.run(['sh', '-c', command], input='{}', capture_output=True, text=True)
+                self.assertEqual(result.returncode, code)
+                self.assertIn('/nonexistent/python3', result.stderr)
 
     def test_plugin_hooks_do_not_write_bytecode(self):
         with open(os.path.join(ROOT, 'hooks', 'hooks.json'), encoding='utf-8') as f:

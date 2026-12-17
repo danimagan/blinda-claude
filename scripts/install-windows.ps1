@@ -23,7 +23,8 @@
 param(
     [string]$Config = (Join-Path $env:APPDATA 'blinda-claude\config.json'),
     [string]$User = "$env:USERDOMAIN\$env:USERNAME",
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$AllowUserWritablePython
 )
 $ErrorActionPreference = 'Stop'
 
@@ -50,10 +51,36 @@ if ($Uninstall) {
 
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python -or $python.Source -like '*WindowsApps*') {
-    throw 'Python 3.10 or newer is needed (python.org or winget install Python.Python.3.13), not the Store alias.'
+    throw 'Python 3.10 or newer is needed (python.org for all users, or winget install Python.Python.3.13 --scope machine), not the Store alias.'
 }
-if ($python.Source -like "$env:USERPROFILE\*") {
-    Write-Warning "Python is installed for your user only ($($python.Source)): programs running as you can change it, and this script runs it as administrator. An all-users Python install is safer."
+
+# The hooks run this exact interpreter (its absolute path goes into the managed settings). If a non-administrator
+# can change it, its folder or its owner, they can switch the protection off: refuse, unless told otherwise.
+$trusted = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+# Write data, append data, delete children, delete, change permissions, take ownership, generic write, generic all.
+$writeRights = 0x2 -bor 0x4 -bor 0x40 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x40000000 -bor 0x10000000
+function Get-UntrustedWriters([string]$Path, [int]$Rights) {
+    $acl = Get-Acl -LiteralPath $Path
+    $writers = @()
+    try { $owner = (New-Object Security.Principal.NTAccount $acl.Owner).Translate([Security.Principal.SecurityIdentifier]).Value }
+    catch { $owner = $acl.Owner }
+    if ($trusted -notcontains $owner) { $writers += "owner $($acl.Owner)" }
+    foreach ($ace in $acl.Access) {
+        if ($ace.AccessControlType -ne 'Allow' -or ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly)) { continue }
+        try { $sid = $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { $sid = "$($ace.IdentityReference)" }
+        if ($trusted -notcontains $sid -and ([int64]$ace.FileSystemRights -band $Rights)) { $writers += "$($ace.IdentityReference)" }
+    }
+    return $writers
+}
+$pythonFolder = Split-Path -Parent $python.Source
+$writers = @(Get-UntrustedWriters $python.Source $writeRights) + @(Get-UntrustedWriters $pythonFolder $writeRights) +
+           @(Get-UntrustedWriters (Split-Path -Parent $pythonFolder) (0x40 -bor 0x40000 -bor 0x80000 -bor 0x10000000))
+if ($writers) {
+    $message = "Python ($($python.Source)) can be changed by non-administrators ($(($writers | Sort-Object -Unique) -join ', ')). " +
+               'The hooks run it, so anything running as a user could switch the protection off. Install Python for all users ' +
+               '(python.org installer: "Install for all users", in C:\Program Files) and run this script again.'
+    if (-not $AllowUserWritablePython) { throw $message }
+    Write-Warning "$message Continuing because of -AllowUserWritablePython."
 }
 
 # The sources are in folders that the user (and anything running as the user) can write: refuse links, so that a
@@ -131,7 +158,8 @@ if (Test-Path -LiteralPath $Config) {
     Write-Host "No configuration at ${Config}: using the defaults (no trusted git owners, English)."
     Write-Host 'Run /blinda-claude:setup in Claude Code first to create one, or pass -Config FILE.'
 }
-& $python.Source -I -B (Join-Path $root 'scripts\build_managed.py') --platform windows @configArgs --out $dropin
+& $python.Source -I -B (Join-Path $root 'scripts\build_managed.py') --platform windows @configArgs --out $dropin `
+    --python $python.Source
 if ($LASTEXITCODE -ne 0) { throw 'build_managed.py failed.' }
 
 # 3. Every installed file: owned by Administrators, with the permissions of its folder (and nothing else).
@@ -143,10 +171,10 @@ foreach ($file in @(Get-ChildItem -LiteralPath $target -File -Force) + @(Get-Ite
 # Append-only log: the user may only add data (AD), never change or delete it.
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 if (-not (Test-Path $log)) { New-Item -ItemType File -Path $log | Out-Null }
-icacls $logDir /setowner $admins | Out-Null
-icacls $logDir /inheritance:r /grant:r "${admins}:(OI)(CI)F" "${systemSid}:(OI)(CI)F" "${User}:(RX)" | Out-Null
-icacls $log /setowner $admins | Out-Null
-icacls $log /inheritance:r /grant:r "${admins}:F" "${systemSid}:F" "${User}:(RX,AD)" | Out-Null
+Invoke-Icacls $logDir /setowner $admins
+Invoke-Icacls $logDir /inheritance:r /grant:r "${admins}:(OI)(CI)F" "${systemSid}:(OI)(CI)F" "${User}:(RX)"
+Invoke-Icacls $log /setowner $admins
+Invoke-Icacls $log /inheritance:r /grant:r "${admins}:F" "${systemSid}:F" "${User}:(RX,AD)"
 
 Write-Host "Installed in $target and $dropin."
 Write-Host "Action log: $log (append-only for $User)."
