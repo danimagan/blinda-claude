@@ -2,7 +2,7 @@
 
 # 🛡️ blinda-claude
 
-[English](README.md) · **Español**
+**Español** · [English](README.en.md)
 
 Un plugin de [Claude Code](https://github.com/anthropics/claude-code) que te protege de la inyección de instrucciones
 (*prompt injection*), los jailbreaks, el robo de credenciales y la fuga de datos, sin sandbox y sin estorbar el trabajo
@@ -359,7 +359,7 @@ Después, reinicia [Claude Code](https://github.com/anthropics/claude-code).
 
 ## 🛠️ Desarrollo
 
-Qué cubren las pruebas y el resultado de las revisiones de seguridad están en [SECURITY.md](SECURITY.md#-security-reviews-and-tests) (en inglés).
+Qué cubren las pruebas y el resultado de las revisiones de seguridad están en [SECURITY.md](SECURITY.md#-revisiones-de-seguridad-y-pruebas).
 
 Todo es [Python](https://github.com/python/cpython), solo con la biblioteca estándar.
 
