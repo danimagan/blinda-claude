@@ -341,7 +341,17 @@ class ManagedSettings(unittest.TestCase):
                     self.assertIn(build_managed.FOLDERS[platform][0], command)
                     script = 'pre_tool.py' if event == 'PreToolUse' else 'post_tool.py'
                     self.assertIn(f'/{script}"', command)
+                    # Never write __pycache__ next to the hooks (see build_managed.command).
+                    self.assertEqual(command.count(' -I -B "'), command.count('python'))
                 self.assertIn('github.com/octo-user/*', data['autoMode']['environment'][0])
+
+    def test_plugin_hooks_do_not_write_bytecode(self):
+        with open(os.path.join(ROOT, 'hooks', 'hooks.json'), encoding='utf-8') as f:
+            hooks = json.load(f)['hooks']
+        for event, entries in hooks.items():
+            command = entries[0]['hooks'][0]['command']
+            with self.subTest(event=event):
+                self.assertEqual(command.count(' -I -B "'), command.count('python'))
 
     def test_hardened_folders_match(self):
         import build_managed

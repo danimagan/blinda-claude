@@ -59,6 +59,14 @@ def main():
         print(f'  installed config matches the user config: {mark(same)}'
               + ('' if same else ' (run the installer again to apply changes)'))
         print('  the plugin hooks stay quiet: the hardened copy does the work.')
+        # Anything else in the hooks folder (a __pycache__ left by Claude Code running as administrator or root)
+        # could hold code that Python loads instead of the protected .py files.
+        leftovers = sorted(n for n in os.listdir(hardened[0]) if n != 'config.json' and not n.endswith('.py'))
+        if leftovers:
+            print(f'  WARNING: unexpected items in the hooks folder: {", ".join(leftovers)}. Run the installer again'
+                  ' to remove them, and do not run Claude Code as administrator or root.')
+        if os.name != 'nt' and '/mnt/' not in hardened[0] and os.access(hardened[0], os.W_OK):
+            print('  WARNING: your user can write to the hooks folder. Run the installer again.')
     logs = [p for p in LOGS if os.path.isfile(p)]
     print(f'Action log:    {", ".join(logs) if logs else "none (basic mode logs in the user state folder)"}')
     mode = 'hardened' if hardened and dropins else ('incomplete hardened install' if hardened or dropins else 'basic')

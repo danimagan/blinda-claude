@@ -67,7 +67,7 @@ The full list is in the **Limits** section of the [README](README.en.md#-limits)
 
 ### Automated tests
 
-`tests/test_hooks.py` has 42 tests (many with sub-cases) that run on every push in GitHub Actions on Linux, Windows
+`tests/test_hooks.py` has 43 tests (many with sub-cases) that run on every push in GitHub Actions on Linux, Windows
 and macOS, with [Python](https://github.com/python/cpython) 3.10 and 3.14. They check, among other things:
 
 | Area | What is tested |
@@ -85,6 +85,18 @@ and macOS, with [Python](https://github.com/python/cpython) 3.10 and 3.14. They 
 
 The plugin was also tried in a real [Claude Code](https://github.com/anthropics/claude-code) session
 (`claude --plugin-dir .`): the rules arrived at session start, and `crontab -e` was stopped with the expected reason.
+
+### Finding in use, 2026-12-17 (fixed in version 0.1.2)
+
+While installing the hardened mode on Windows, a `__pycache__` folder appeared in the installed hooks folder.
+[Python](https://github.com/python/cpython) created it when it ran the hooks from a
+[Claude Code](https://github.com/anthropics/claude-code) started as administrator. Because of the `CREATOR OWNER`
+rule inherited from `Program Files`, the user had full control over it even without elevation, and Python loads the
+code in that folder instead of the `.py` files.
+
+| Severity | Risk | Fix |
+|---|---|---|
+| 🟠 Medium | A program running as the user, without administrator rights, could change what the hooks do. Claude could not: the rules deny it any write to that folder. | ✅ Hooks run with `python -B`; the installer sets the Administrators group as owner and explicit permissions without `CREATOR OWNER`, and removes anything that is not its own without following links; `scripts/status.py` warns. |
 
 ### Review of 2026-12-17 (version 0.1.0)
 

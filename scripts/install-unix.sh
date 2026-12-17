@@ -143,13 +143,15 @@ if [ ! -f "$CONFIG" ]; then
 fi
 
 mkdir -p "$TARGET" "$SYSTEM/managed-settings.d"
+# Leftovers such as a __pycache__ created while Claude Code ran as root: Python would load them instead of the .py.
+find "$TARGET" -mindepth 1 -maxdepth 1 ! -name '*.py' ! -name config.json -exec rm -rf {} +
 safe_copy files "$TARGET" "$ROOT/hooks" "$ROOT"/hooks/*.py
 rm -f "$TARGET/config.json"
 if [ -n "$CONFIG" ]; then
     safe_copy config "$TARGET" "$(dirname "$CONFIG")" "$CONFIG"
     CONFIG="$TARGET/config.json"
 fi
-"$PYTHON" -I "$ROOT/scripts/build_managed.py" --platform "$PLATFORM" ${CONFIG:+--config "$CONFIG"} --out "$DROPIN"
+"$PYTHON" -I -B "$ROOT/scripts/build_managed.py" --platform "$PLATFORM" ${CONFIG:+--config "$CONFIG"} --out "$DROPIN"
 chown -R root:"$(id -gn root)" "$TARGET" "$SYSTEM/managed-settings.d"
 chmod 0755 "$SYSTEM" "$TARGET" "$SYSTEM/managed-settings.d"
 chmod 0644 "$TARGET"/* "$DROPIN"

@@ -2,27 +2,27 @@
   "hooks": {
     "SessionStart": [
       { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
     ],
     "PreToolUse": [
       { "matcher": "*", "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool.py\"; fi" } ] }
     ],
     "PostToolUse": [
       { "matcher": "*", "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
     ],
     "PostToolUseFailure": [
       { "matcher": "*", "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
     ],
     "ConfigChange": [
       { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
     ],
     "Stop": [
       { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
-        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
+        "command": "if [ \"$OS\" = Windows_NT ]; then exec python -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; else exec python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool.py\"; fi" } ] }
     ]
   }
 }

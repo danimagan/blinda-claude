@@ -4,6 +4,23 @@
 
 All notable changes to blinda-claude are listed here. Newest first.
 
+## 🩹 0.1.2 - 2026-12-17
+
+### 🔒 Security
+
+- **Hooks folder on Windows**: if [Claude Code](https://github.com/anthropics/claude-code) ever ran as administrator,
+  [Python](https://github.com/python/cpython) created a `__pycache__` folder next to the hooks. Because of the
+  `CREATOR OWNER` rule of `Program Files`, that folder stayed writable by the user, who could leave code there that
+  Python would load instead of the protected `.py` files. Now:
+  - the hooks run with `python -B` and do not write `__pycache__`;
+  - the Windows installer makes the Administrators group the owner of the installed folders and files (the owner
+    can always change the permissions) and gives them explicit permissions without `CREATOR OWNER`: full control for
+    Administrators and SYSTEM, read for users;
+  - both installers remove anything that is not theirs from the hooks folder, without following links;
+  - `scripts/status.py` warns if anything like that is left.
+
+  If you already had the hardened mode, run the installer again.
+
 ## 🩹 0.1.1 - 2026-12-17
 
 ### ✨ Added

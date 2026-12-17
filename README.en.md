@@ -244,6 +244,12 @@ Create your configuration first (`/blinda-claude:setup`): the installer copies i
 > installers refuse symbolic links and other non-plain files, so a planted link cannot make them copy a protected
 > file.
 
+> [!CAUTION]
+> **Do not run [Claude Code](https://github.com/anthropics/claude-code) as administrator or root**, and do not start
+> it from the administrator terminal you used to install. With those rights it can change anything, the protection
+> included. If it ever happens, `scripts/status.py` warns about anything left in the hooks folder, and running the
+> installer again cleans it.
+
 ### 🪟 Windows (protects WSL too)
 
 In a [PowerShell](https://github.com/PowerShell/PowerShell) window opened **as administrator**:

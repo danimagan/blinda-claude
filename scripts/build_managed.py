@@ -68,10 +68,13 @@ SOFT_DENY = [
 
 def command(platform, script):
     folder, wsl_folder = FOLDERS[platform]
+    # -B: Python must never write __pycache__ next to the hooks. If Claude Code ever runs as administrator or root,
+    # a cache folder created there would inherit CREATOR OWNER rights on Windows and stay writable by the user, who
+    # could then plant bytecode that Python loads instead of the protected .py files.
     if platform == 'windows':        # Git Bash on Windows; sh in WSL, which inherits the Windows managed settings
-        return (f'if [ -d "{wsl_folder}" ]; then exec python3 -I "{wsl_folder}/{script}"; '
-                f'else exec python -I "{folder}/{script}"; fi')
-    return f'exec python3 -I "{folder}/{script}"'
+        return (f'if [ -d "{wsl_folder}" ]; then exec python3 -I -B "{wsl_folder}/{script}"; '
+                f'else exec python -I -B "{folder}/{script}"; fi')
+    return f'exec python3 -I -B "{folder}/{script}"'
 
 
 def hook(platform, script, timeout=15):

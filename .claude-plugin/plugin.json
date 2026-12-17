@@ -1,6 +1,6 @@
 {
   "name": "blinda-claude",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Hardens Claude Code against prompt injection, jailbreaks and data exfiltration: blocks credentials, asks before persistence and irreversible actions, flags injected content and asks before data leaves a tainted session.",
   "author": {
     "name": "dmgtools",

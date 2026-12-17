@@ -69,7 +69,7 @@ La lista completa está en la sección **Límites** del [README](README.md#-lím
 
 ### Pruebas automáticas
 
-`tests/test_hooks.py` tiene 42 pruebas (muchas con varios casos) que se ejecutan en cada push en GitHub Actions, en
+`tests/test_hooks.py` tiene 43 pruebas (muchas con varios casos) que se ejecutan en cada push en GitHub Actions, en
 Linux, Windows y macOS, con [Python](https://github.com/python/cpython) 3.10 y 3.14. Comprueban, entre otras cosas:
 
 | Área | Qué se prueba |
@@ -87,6 +87,18 @@ Linux, Windows y macOS, con [Python](https://github.com/python/cpython) 3.10 y 3
 
 El plugin también se probó en una sesión real de [Claude Code](https://github.com/anthropics/claude-code)
 (`claude --plugin-dir .`): las normas llegaron al empezar la sesión y `crontab -e` se detuvo con el motivo esperado.
+
+### Hallazgo en uso del 2026-12-17 (corregido en la versión 0.1.2)
+
+Al instalar el modo blindado en Windows, apareció una carpeta `__pycache__` en la carpeta de los hooks instalados.
+La creó [Python](https://github.com/python/cpython) al ejecutar los hooks desde un
+[Claude Code](https://github.com/anthropics/claude-code) abierto como administrador. Por la regla `CREATOR OWNER`
+que se hereda de `Program Files`, el usuario tenía control total sobre ella también sin elevar, y Python carga el
+código de esa carpeta en lugar de los `.py`.
+
+| Gravedad | Riesgo | Corrección |
+|---|---|---|
+| 🟠 Media | Un programa que se ejecute como el usuario, sin ser administrador, podía cambiar lo que hacen los hooks. Claude no podía hacerlo: las reglas le niegan escribir en esa carpeta. | ✅ Hooks con `python -B`; el instalador fija como propietario al grupo Administradores y permisos explícitos sin `CREATOR OWNER`, y borra lo que no sea suyo sin seguir enlaces; `scripts/status.py` avisa. |
 
 ### Revisión del 2026-12-17 (versión 0.1.0)
 

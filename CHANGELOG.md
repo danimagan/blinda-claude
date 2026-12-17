@@ -4,6 +4,23 @@
 
 Aquí están todos los cambios importantes de blinda-claude. Los más recientes, primero.
 
+## 🩹 0.1.2 - 2026-12-17
+
+### 🔒 Seguridad
+
+- **Carpeta de los hooks en Windows**: si [Claude Code](https://github.com/anthropics/claude-code) se ejecutaba
+  alguna vez como administrador, [Python](https://github.com/python/cpython) creaba una carpeta `__pycache__` junto a
+  los hooks. Por la regla `CREATOR OWNER` de `Program Files`, esa carpeta quedaba escribible para el usuario, que
+  podía dejar ahí código que Python cargaría en lugar de los `.py` protegidos. Ahora:
+  - los hooks se ejecutan con `python -B` y no escriben `__pycache__`;
+  - el instalador de Windows pone como propietario de las carpetas y los archivos instalados al grupo
+    Administradores (el propietario siempre puede cambiar los permisos) y les da permisos explícitos sin
+    `CREATOR OWNER`: control total para Administradores y SYSTEM, lectura para los usuarios;
+  - los dos instaladores borran lo que no sea suyo en la carpeta de los hooks, sin seguir enlaces;
+  - `scripts/status.py` avisa si queda algo así.
+
+  Si ya tenías el modo blindado, vuelve a ejecutar el instalador.
+
 ## 🩹 0.1.1 - 2026-12-17
 
 ### ✨ Añadido

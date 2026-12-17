@@ -254,6 +254,13 @@ Crea antes tu configuración (`/blinda-claude:setup`): el instalador la copia.
 > no ha cambiado (`git status`, `git log`). Los instaladores rechazan los enlaces simbólicos y los archivos que no
 > son normales, así que un enlace colocado a propósito no puede hacer que copien un archivo protegido.
 
+> 🛑 **Cuidado**
+>
+> **No ejecutes [Claude Code](https://github.com/anthropics/claude-code) como administrador o root**, ni lo abras
+> desde la terminal de administrador que usaste para instalar. Con esos permisos puede cambiarlo todo, también la
+> protección. Si alguna vez pasa, `scripts/status.py` avisa de lo que haya quedado en la carpeta de los hooks y
+> volver a ejecutar el instalador lo limpia.
+
 ### 🪟 Windows (protege también WSL)
 
 En una ventana de [PowerShell](https://github.com/PowerShell/PowerShell) abierta **como administrador**:
