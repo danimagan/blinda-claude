@@ -1,5 +1,7 @@
 # 🔒 Security policy
 
+[Español](SECURITY.md) · **English**
+
 blinda-claude is a security tool, so a flaw in it matters. Thank you for reporting it privately.
 
 ## 📮 Reporting a vulnerability
@@ -59,7 +61,7 @@ blinda-claude is one layer of protection, not a guarantee:
 - injection detection is heuristic, in English and Spanish;
 - macOS is covered and tested in CI, but the author has not tried it on a real Mac.
 
-The full list is in the **Limits** section of the [README](README.md).
+The full list is in the **Limits** section of the [README](README.en.md#-limits).
 
 ## 🧪 Security reviews and tests
 

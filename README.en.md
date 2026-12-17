@@ -2,7 +2,7 @@
 
 # 🛡️ blinda-claude
 
-**English** · [Español](README.es.md)
+[Español](README.md) · **English**
 
 A [Claude Code](https://github.com/anthropics/claude-code) plugin that protects you against prompt injection,
 jailbreaks, credential theft and data exfiltration, without a sandbox and without getting in the way of normal work.
@@ -347,7 +347,7 @@ Restart [Claude Code](https://github.com/anthropics/claude-code) afterwards.
 
 ## 🛠️ Development
 
-What the tests cover and the results of the security reviews are in [SECURITY.md](SECURITY.md#-security-reviews-and-tests).
+What the tests cover and the results of the security reviews are in [SECURITY.en.md](SECURITY.en.md#-security-reviews-and-tests).
 
 Everything is [Python](https://github.com/python/cpython) with the standard library only.
 
@@ -380,7 +380,7 @@ Issues and pull requests are welcome. Please:
 - add a test for each new pattern, and one that shows it does not catch normal commands;
 - write every message in English and Spanish (the tests check that both have the same keys).
 
-Report security problems privately, as explained in [SECURITY.md](SECURITY.md), not in a public issue.
+Report security problems privately, as explained in [SECURITY.en.md](SECURITY.en.md), not in a public issue.
 
 ## 📄 License
 

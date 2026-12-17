@@ -1,5 +1,7 @@
 # 📝 Changelog
 
+[Español](CHANGELOG.md) · **English**
+
 All notable changes to blinda-claude are listed here. Newest first.
 
 ## 🩹 0.1.1 - 2026-12-17
@@ -46,8 +48,8 @@ First public release.
   credentials, browser profiles, the system credential store), decoy files, becoming root or administrator, and
   changes to blinda-claude itself.
 - **Asks always:** download-and-run, printing the environment, persistence (cron, systemd, scheduled tasks, registry,
-  Startup folder, PowerShell profile, git hooks, MCP servers and plugins, global npm packages, launchd), configuration
-  files of [Claude Code](https://github.com/anthropics/claude-code), the shell and git, irreversible git, GitHub and
+  Startup folder, [PowerShell](https://github.com/PowerShell/PowerShell) profile, git hooks, MCP servers and plugins,
+  global npm packages, launchd), configuration files of [Claude Code](https://github.com/anthropics/claude-code), the shell and git, irreversible git, GitHub and
   disk actions, recursive deletion outside the project, git remotes and pushes to untrusted owners, running as
   administrator, and connectors that send, share, publish or delete.
 - **Tainted sessions:** once a session has read external content and private data, network sends, URLs that carry
